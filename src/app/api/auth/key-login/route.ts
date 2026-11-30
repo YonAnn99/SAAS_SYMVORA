@@ -16,10 +16,17 @@ export const maxDuration = 15;
  * nuevo, chocaba con el email duplicado y devolvia 500, rompiendo el login
  * por clave de todos los empleados sin ningun aviso previo.
  */
+/**
+ * Resultado de buscar: `ok: false` = la consulta a Auth FALLO (p. ej. la base
+ * lenta devuelve «Database error finding users»). No es lo mismo que «no existe»:
+ * si se confundieran, el flujo intentaria crear un usuario que ya existe.
+ */
+type BusquedaUsuario = { ok: true; user: User | null } | { ok: false };
+
 async function findUserByEmail(
   supabase: SupabaseClient,
   email: string
-): Promise<User | null> {
+): Promise<BusquedaUsuario> {
   const target = email.toLowerCase();
   const PER_PAGE = 1000;
   // Cota dura: evita un bucle infinito si la API devolviera un nextPage ciclico.
@@ -34,22 +41,26 @@ async function findUserByEmail(
 
     if (error) {
       console.error("[key-login] listUsers error:", error);
-      return null;
+      return { ok: false };
     }
 
     const found = data.users.find((u) => u.email?.toLowerCase() === target);
-    if (found) return found;
+    if (found) return { ok: true, user: found };
 
     const nextPage = (data as { nextPage?: number | null }).nextPage;
-    if (!nextPage) return null;
+    if (!nextPage) return { ok: true, user: null };
     page = nextPage;
   }
 
   console.error(
     `[key-login] findUserByEmail agoto ${MAX_PAGES} paginas sin terminar el listado`
   );
-  return null;
+  return { ok: false };
 }
+
+const RESPUESTA_REINTENTAR = {
+  error: "El sistema está ocupado. Intenta de nuevo en unos segundos.",
+} as const;
 
 export async function POST(request: Request) {
   try {
@@ -126,7 +137,12 @@ export async function POST(request: Request) {
     let userId: string;
     let password: string;
 
-    const existingUser = await findUserByEmail(supabase, email);
+    const busqueda = await findUserByEmail(supabase, email);
+    if (!busqueda.ok) {
+      // No sabemos si el usuario existe: NO se intenta crearlo.
+      return NextResponse.json(RESPUESTA_REINTENTAR, { status: 503 });
+    }
+    const existingUser = busqueda.user;
     console.log("[key-login] Existing user found:", existingUser?.id || "none");
 
     if (existingUser) {
@@ -171,15 +187,30 @@ export async function POST(request: Request) {
       });
 
       if (createError || !newUser?.user) {
-        console.error("[key-login] Failed to create user:", createError);
-        return NextResponse.json(
-          { error: "Error al crear el usuario" },
-          { status: 500 }
-        );
+        // Si el correo ya existe, la búsqueda anterior falló o no lo encontró:
+        // se vuelve a buscar y, si aparece, se entra con esa cuenta.
+        const reintento = (createError as { code?: string } | null)?.code === "email_exists"
+          ? await findUserByEmail(supabase, email)
+          : null;
+        if (reintento?.ok && reintento.user) {
+          userId = reintento.user.id;
+          password = `Symvora${Date.now()}!`;
+          const { error: updateError } = await supabase.auth.admin.updateUserById(userId, {
+            password,
+            user_metadata: { ...reintento.user.user_metadata, tenant_id: tenantId, role },
+          });
+          if (updateError) {
+            console.error("[key-login] Failed to update user (reintento):", updateError);
+            return NextResponse.json(RESPUESTA_REINTENTAR, { status: 503 });
+          }
+        } else {
+          console.error("[key-login] Failed to create user:", createError);
+          return NextResponse.json(RESPUESTA_REINTENTAR, { status: 503 });
+        }
+      } else {
+        userId = newUser.user.id;
+        console.log("[key-login] Created new user:", userId);
       }
-
-      userId = newUser.user.id;
-      console.log("[key-login] Created new user:", userId);
     }
 
     // Step 3: Ensure tenant membership exists
