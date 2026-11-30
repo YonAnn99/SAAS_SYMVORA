@@ -44,6 +44,8 @@ vi.mock("@/lib/supabase/server.server", () => ({
         const q = {
           eq: () => q,
           single: async () => ({ data: estado.sub, error: null }),
+          // El negocio normal no tiene plan especial (`tenants.plan_especial` NULL).
+          maybeSingle: async () => ({ data: { plan_especial: null }, error: null }),
           then: (r: (v: unknown) => unknown) => r({ count: estado.sucursales }),
         };
         return q;

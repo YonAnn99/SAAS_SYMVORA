@@ -65,9 +65,11 @@ export function funcionesDe(nivel: Nivel | null | undefined): FuncionesPlan {
 export interface InfoPlan {
   funciones: FuncionesPlan;
   sucursalesUsadas: number;
+  /** `tenants.plan_especial` (migracion 150): hoy solo 'armada'. null = plan normal. */
+  planEspecial: string | null;
 }
 
-export const INFO_PLAN_HEREDADO: InfoPlan = { funciones: FUNCIONES_HEREDADO, sucursalesUsadas: 0 };
+export const INFO_PLAN_HEREDADO: InfoPlan = { funciones: FUNCIONES_HEREDADO, sucursalesUsadas: 0, planEspecial: null };
 
 export function leerInfoPlan(json: unknown): InfoPlan {
   if (!json || typeof json !== "object") return INFO_PLAN_HEREDADO;
@@ -78,6 +80,7 @@ export function leerInfoPlan(json: unknown): InfoPlan {
   return {
     funciones: funcionesDe(nivel),
     sucursalesUsadas: typeof j.sucursales_usadas === "number" ? j.sucursales_usadas : 0,
+    planEspecial: esPlanEspecialArmada(j.plan_especial) ? PLAN_ESPECIAL_ARMADA.clave : null,
   };
 }
 
@@ -126,6 +129,24 @@ export function rutaPermitidaPorPlan(ruta: string, f: FuncionesPlan): boolean {
  * Precio de lista de cada nivel, en centavos. Anual = (mensual × 0.75, redondeado al peso) × 12: el mismo
  * ~25 % de ahorro que el plan de siempre ($399 → $3,588).
  */
+/**
+ * Plan especial de un negocio concreto (hoy solo Armada Nutrition): $800 MXN al mes, con todo lo de Premium
+ * y extras que se agregan despues. NO es un cuarto nivel: el negocio sigue como `premium` para las funciones
+ * (`asignar_nivel`), y lo especial lo decide `tenants.plan_especial` en la base (interruptor). Un negocio sin
+ * ese interruptor nunca ve ni contrata este plan.
+ */
+export const PLAN_ESPECIAL_ARMADA = {
+  clave: "armada" as const,
+  mxn: 800,
+  centavos: 80_000,
+  nivel: "premium" as const,
+};
+
+/** Valor de `tenants.plan_especial` que habilita el plan de Armada. */
+export function esPlanEspecialArmada(valor: unknown): boolean {
+  return valor === PLAN_ESPECIAL_ARMADA.clave;
+}
+
 export const PRECIOS_NIVEL_CENTS: Record<Nivel, Record<BillingPeriod, number>> = {
   basico: { monthly: 24900, yearly: 224400 }, // $249 · $2,244 ($187/mes)
   pro: { monthly: 44900, yearly: 404400 }, // $449 · $4,044 ($337/mes)

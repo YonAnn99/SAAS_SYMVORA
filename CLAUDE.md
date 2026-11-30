@@ -965,12 +965,17 @@ Código listo y apagado (`src/lib/whatsapp-api.ts`, plantillas en `src/lib/whats
 - [ ] Ficha: política de privacidad, URL de eliminación `https://www.symvora.com.mx/es/eliminar-cuenta`,
       «Seguridad de los datos», cuenta de prueba (negocio de pruebas) en «Acceso a la app».
 
-## Armada Pass dentro de Symvora (ARMADA NUTRICIÓN, exclusivo) — EN ESPERA
+## Armada Pass dentro de Symvora (ARMADA NUTRICIÓN, exclusivo) — EN CURSO
 Tienda de suplementos para gimnasio. Tiene su propio sistema de lealtad («Armada Pass», `~/Documentos/ARMADA NUTRICION`,
 otro proyecto con otra base: solo se LEE como referencia, nunca se editan ni se usan sus llaves o su Supabase aquí) y
 se pasa al POS de Symvora. Hay que agregar a las tarjetas de lealtad de Symvora lo que les falta, **solo para ese negocio**.
 
-- [ ] **Estado:** esperando a que el negocio se registre en Symvora. No crear el negocio a mano ni empezar antes.
+- [x] **Registrado** (30-nov-2026, negocio «ARMADA NUTRITION», en prueba hasta el 14-dic).
+- [x] **Plan especial** (migraciones 150 y 151, aplicadas): `tenants.plan_especial = 'armada'` (solo el equipo lo cambia; un disparador lo protege).
+  Plan propio de Conekta `symvora-armada-monthly-v1`, $800 MXN/mes, solo tarjeta, solo mensual. `/billing` muestra la tarjeta «Plan Armada» en
+  vez del selector de niveles; el checkout y `cambiar-plan` lo reconocen. Interruptor encendido también en «SYMVORA» (cuenta de pruebas).
+  Primer cobro: al contratarlo al terminar la prueba.
+- [ ] **Extras de lealtad** (niveles por gasto, cashback, cumpleaños, promo relámpago, tarjeta compartida, reactivación, VIP): fases siguientes, cada una con su plan aprobado.
 - **Decisiones tomadas (2026-11-20):**
   - Exclusivo para UN negocio: interruptor «solo este negocio»; los demás no ven nada distinto. Sin interruptor por
     `if (tenant === X)` en el código: va por configuración del negocio (columna aditiva, a decidir al empezar).

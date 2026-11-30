@@ -11,7 +11,7 @@ import {
   precioDesdeProximoCobroMXN,
   tipoDeCambio,
 } from "@/features/payments/cambio-de-plan";
-import { esNivel, funcionesDe, nivelesActivos, NIVELES_ORDEN } from "@/lib/niveles";
+import { esNivel, funcionesDe, nivelesActivos, NIVELES_ORDEN , esPlanEspecialArmada } from "@/lib/niveles";
 
 // Presupuesto de ejecucion explicito (llama a Conekta).
 export const maxDuration = 30;
@@ -62,6 +62,16 @@ export async function POST(request: Request) {
     }
 
     const supabase = createSupabaseServiceRoleClient();
+    // El plan especial de un negocio (`tenants.plan_especial`) lo cambia el equipo, no la app.
+    const { data: negocio } = await supabase
+      .from("tenants")
+      .select("plan_especial")
+      .eq("id", tenant_id)
+      .maybeSingle();
+    if (esPlanEspecialArmada((negocio as { plan_especial?: string | null } | null)?.plan_especial)) {
+      return NextResponse.json({ error: "cambio_por_soporte" }, { status: 409 });
+    }
+
     const { data: sub, error: subError } = await supabase
       .from("subscriptions")
       .select("id, status, billing_period, last_payment_at, nivel, conekta_customer_id, conekta_subscription_id")

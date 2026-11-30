@@ -19,6 +19,7 @@ const DEFINICION: Record<ClavePlan, { nombre: string; intervalo: "month" | "year
   premiumYearly: { nombre: "SYMVORA Premium Anual", intervalo: "year" },
   proMonthlyPromo: { nombre: "SYMVORA Pro Mensual - Promo -50%", intervalo: "month" },
   premiumMonthlyPromo: { nombre: "SYMVORA Premium Mensual - Promo -50%", intervalo: "month" },
+  armadaMonthly: { nombre: "SYMVORA Armada Mensual", intervalo: "month" },
 };
 
 export async function ensurePlanExists(clave: ClavePlan): Promise<string> {

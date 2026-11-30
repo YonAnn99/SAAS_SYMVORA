@@ -2686,6 +2686,11 @@
     }
   },
   "planes": {
+    "especial": {
+      "titulo": "Plan Armada",
+      "precio": "$800 MXN al mes",
+      "descripcion": "Incluye todo lo de Premium y los extras de tu programa de lealtad. Se cobra solo con tarjeta, cada mes."
+    },
     "names": {
       "basico": "Básico",
       "pro": "Pro",

@@ -82,6 +82,7 @@ export function usePlan() {
     nivel: info.funciones.nivel,
     funciones: info.funciones,
     sucursalesUsadas: info.sucursalesUsadas,
+    planEspecial: info.planEspecial,
     puedeAgregarSucursal: puedeAgregarSucursal(info.funciones, info.sucursalesUsadas),
     listo,
     permite,

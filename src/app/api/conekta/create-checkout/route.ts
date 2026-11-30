@@ -13,7 +13,7 @@ import {
   precioCobroCents,
   precioNivelCobroCents,
 } from "@/features/payments/promocion";
-import { esNivel, funcionesDe, nivelesActivos, NIVELES_ORDEN, type Nivel } from "@/lib/niveles";
+import { esNivel, esPlanEspecialArmada, funcionesDe, nivelesActivos, NIVELES_ORDEN, PLAN_ESPECIAL_ARMADA, type Nivel } from "@/lib/niveles";
 import { METODOS_POR_TIPO, metodoPendiente } from "@/features/payments/metodo-pago-conekta";
 import {
   PROMO_META_99,
@@ -47,6 +47,10 @@ export async function POST(request: Request) {
         { status: 400 }
       );
     }
+
+    // Plan especial de Armada Nutrition (`tenants.plan_especial`, migracion 150). Solo lo contrata el negocio
+    // con el interruptor encendido; el interruptor no se puede activar desde la app.
+    const quierePlanArmada = body.plan_especial === "armada";
 
     if (!tenant_id) {
       return NextResponse.json(
@@ -109,7 +113,30 @@ export async function POST(request: Request) {
       period
     );
 
+    const { data: tenantPlan } = await supabase
+      .from("tenants")
+      .select("plan_especial")
+      .eq("id", tenant_id)
+      .maybeSingle();
+    const tieneArmada = esPlanEspecialArmada((tenantPlan as { plan_especial?: string | null } | null)?.plan_especial);
+    if (quierePlanArmada && !tieneArmada) {
+      return NextResponse.json({ error: "plan_no_disponible" }, { status: 403 });
+    }
+    if (tieneArmada && !quierePlanArmada) {
+      return NextResponse.json({ error: "plan_especial_activo" }, { status: 409 });
+    }
+    if (quierePlanArmada && period !== "monthly") {
+      return NextResponse.json({ error: "periodo_no_disponible" }, { status: 400 });
+    }
+    if (quierePlanArmada && type !== "card") {
+      // El plan de Armada es una suscripcion con tarjeta: no hay orden de pago unico (OXXO, SPEI).
+      return NextResponse.json({ error: "solo_tarjeta" }, { status: 400 });
+    }
+
     const yaPaga = Boolean(subscription.last_payment_at);
+    if (quierePlanArmada && yaPaga && subscription.conekta_subscription_id) {
+      return NextResponse.json({ error: "cambio_por_soporte" }, { status: 409 });
+    }
     const esNuevoCliente = !yaPaga;
     const esCampanaMeta99 =
       !yaPaga &&
@@ -144,7 +171,9 @@ export async function POST(request: Request) {
       }
     }
 
-    const clavePlan = nivelElegido
+    const clavePlan = quierePlanArmada
+      ? "armadaMonthly"
+      : nivelElegido
       ? clavePlanDeNivel(nivelElegido, period, true)
       : conOfertaRegreso
         ? "monthlyPromo"
@@ -155,6 +184,7 @@ export async function POST(request: Request) {
     // El nivel elegido espera al pago: lo confirma el webhook con `asignar_nivel`. Si el pago no se
     // completa, el negocio sigue con lo que ya tenia.
     if (nivelElegido) cambios.nivel_pendiente = nivelElegido;
+    if (quierePlanArmada) cambios.nivel_pendiente = "premium";
     if (esCampanaMeta99 && !nivelElegido) {
       cambios.promo_codigo_campana = PROMO_META_99.codigo;
     }
@@ -169,7 +199,7 @@ export async function POST(request: Request) {
       } else {
         cambios.promo_plan = null;
       }
-    } else if (conOfertaRegreso) {
+    } else if (conOfertaRegreso && !quierePlanArmada) {
       // A diferencia de la promocion de lanzamiento, esta SI se siembra en
       // quien ya pago: es justo a quien va dirigida. Un solo cobro.
       const { CONEKTA_PLAN_IDS } = await import(
@@ -314,7 +344,9 @@ export async function POST(request: Request) {
         : esPromo && !yaPaga
           ? cobrosPromoIniciales(period)
           : 0;
-    const amount = nivelElegido
+    const amount = quierePlanArmada
+      ? PLAN_ESPECIAL_ARMADA.centavos
+      : nivelElegido
       ? precioNivelCobroCents(nivelElegido, period, cobrosPromo)
       : esCampanaMeta99
         ? PROMO_META_99.precioCents
@@ -322,7 +354,9 @@ export async function POST(request: Request) {
     const nombreNivel = nivelElegido
       ? { basico: "Basico", pro: "Pro", premium: "Premium" }[nivelElegido]
       : null;
-    const description = nivelElegido
+    const description = quierePlanArmada
+      ? "SYMVORA Armada - Mensual"
+      : nivelElegido
       ? `SYMVORA ${nombreNivel} - ${period === "yearly" ? "Anual" : "Mensual"}${cobrosPromo > 0 ? " (promo -50%)" : ""}`
       : esCampanaMeta99
       ? "SYMVORA - Promoción Fin de Año ($99 MXN)"

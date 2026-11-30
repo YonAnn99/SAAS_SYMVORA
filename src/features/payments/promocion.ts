@@ -43,7 +43,9 @@ export type ClavePlan =
   | "premiumYearly"
   // Promocion de lanzamiento de los niveles: solo Pro y Premium, solo mensual.
   | "proMonthlyPromo"
-  | "premiumMonthlyPromo";
+  | "premiumMonthlyPromo"
+  // Plan especial de Armada Nutrition ($800/mes, solo ese negocio): ver `PLAN_ESPECIAL_ARMADA`.
+  | "armadaMonthly";
 
 /**
  * Plan de Conekta de un nivel. Con `conPromo` y si el nivel lo admite (`promoAplicaANivel`: Pro/Premium

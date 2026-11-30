@@ -146,12 +146,18 @@ describe("leerInfoPlan (lo que responde info_plan)", () => {
   it("convierte la respuesta de la base", () => {
     expect(
       leerInfoPlan({ nivel: "pro", sucursales_max: 3, lealtad: true, catalogo: true, pedidos: true, sucursales_usadas: 2 })
-    ).toEqual({ funciones: FUNCIONES_POR_NIVEL.pro, sucursalesUsadas: 2 });
+    ).toEqual({ funciones: FUNCIONES_POR_NIVEL.pro, sucursalesUsadas: 2, planEspecial: null });
+  });
+  it("plan_especial 'armada' se lee; cualquier otro valor se ignora", () => {
+    expect(leerInfoPlan({ nivel: null, sucursales_usadas: 0, plan_especial: "armada" }).planEspecial).toBe("armada");
+    expect(leerInfoPlan({ nivel: null, sucursales_usadas: 0, plan_especial: "otro" }).planEspecial).toBeNull();
+    expect(leerInfoPlan({ nivel: null, sucursales_usadas: 0 }).planEspecial).toBeNull();
   });
   it("sin nivel: heredado", () => {
     expect(leerInfoPlan({ nivel: null, sucursales_usadas: 4 })).toEqual({
       funciones: FUNCIONES_HEREDADO,
       sucursalesUsadas: 4,
+      planEspecial: null,
     });
   });
   it("una respuesta rara (null, texto, nivel desconocido) nunca restringe: heredado", () => {

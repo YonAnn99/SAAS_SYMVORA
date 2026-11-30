@@ -6,7 +6,7 @@ import {
   PROMO_ANUAL_TABLET,
 } from "@/lib/pricing";
 import { TIMEOUTS } from "@/lib/http/timeout";
-import { PRECIOS_NIVEL_CENTS, precioPromoNivelCents } from "@/lib/niveles";
+import { PLAN_ESPECIAL_ARMADA, PRECIOS_NIVEL_CENTS, precioPromoNivelCents } from "@/lib/niveles";
 
 const apiKey = process.env.CONEKTA_PRIVATE_KEY;
 
@@ -79,6 +79,8 @@ export const CONEKTA_PLAN_IDS = {
   //   $225 (Pro) · $299 (Premium), redondeados (`PRECIOS_PROMO_NIVEL_CENTS`)
   proMonthlyPromo: "symvora-pro-monthly-promo50-v1",
   premiumMonthlyPromo: "symvora-premium-monthly-promo50-v1",
+  // Plan especial de Armada Nutrition: $800 MXN/mes (monto inmutable; si cambia, versionar -v2).
+  armadaMonthly: "symvora-armada-monthly-v1",
 } as const;
 
 // Monto de cada plan, en centavos. Los dos normales salen de la fuente unica de
@@ -96,4 +98,5 @@ export const CONEKTA_PLAN_AMOUNTS = {
   premiumYearly: PRECIOS_NIVEL_CENTS.premium.yearly,
   proMonthlyPromo: precioPromoNivelCents("pro"),
   premiumMonthlyPromo: precioPromoNivelCents("premium"),
+  armadaMonthly: PLAN_ESPECIAL_ARMADA.centavos,
 } as const;

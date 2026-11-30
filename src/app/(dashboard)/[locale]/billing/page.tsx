@@ -55,7 +55,7 @@ import { SelectorNivel } from "@/components/plan/selector-nivel";
 import { CambiarPlan } from "@/components/plan/cambiar-plan";
 import { AvisoAjustePlan } from "@/components/plan/aviso-ajuste-plan";
 import { usePlan } from "@/hooks/use-plan";
-import { esNivel, nivelesActivos, nivelInicial, nivelQueCabe, type Nivel } from "@/lib/niveles";
+import { esNivel, esPlanEspecialArmada, nivelesActivos, nivelInicial, nivelQueCabe, PLAN_ESPECIAL_ARMADA, type Nivel } from "@/lib/niveles";
 
 interface Subscription {
   id: string;
@@ -125,8 +125,10 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
   // Niveles Basico / Pro / Premium (migracion 140). Solo con el interruptor encendido y para quien aun
   // no paga; quien ya paga conserva su plan y cambia de nivel con soporte (por ahora).
   const [selectedNivel, setSelectedNivel] = useState<Nivel>("pro");
-  const { nivel: nivelActual, listo: planListo, sucursalesUsadas } = usePlan();
-  const conNiveles = nivelesActivos() && !subscription?.last_payment_at;
+  const { nivel: nivelActual, listo: planListo, sucursalesUsadas, planEspecial } = usePlan();
+  // Plan especial de Armada Nutrition (`tenants.plan_especial`): un solo plan mensual, solo con tarjeta.
+  const conArmada = esPlanEspecialArmada(planEspecial) && !subscription?.last_payment_at;
+  const conNiveles = nivelesActivos() && !subscription?.last_payment_at && !conArmada;
   // El plan elegido no le cabe (sucursales activas de la prueba de más): se avisa y se bloquea el pago ANTES de pagar.
   const planNoCabe = conNiveles && planListo && !nivelQueCabe(selectedNivel, sucursalesUsadas);
   // Arranca en Pro si le cabe; si no, en el más bajo que le quepa (una sola vez, al saber cuántas sucursales tiene).
@@ -277,8 +279,9 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
           tenant_id: tenantId,
           type: "card",
           locale,
-          period: selectedPeriod,
+          period: conArmada ? "monthly" : selectedPeriod,
           ...(conNiveles ? { nivel: selectedNivel } : {}),
+          ...(conArmada ? { plan_especial: PLAN_ESPECIAL_ARMADA.clave } : {}),
         }),
       });
 
@@ -726,7 +729,7 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
-              {!conNiveles && (
+              {!conNiveles && !conArmada && (
               <>
               <div className="flex items-center justify-between">
                 <span className="text-sm text-muted-foreground">
@@ -790,6 +793,7 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
               </>
               )}
 
+              {!conArmada && (
               <div
                 role="radiogroup"
                 aria-label={t("billing.page.period")}
@@ -833,7 +837,21 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
                   )}
                 </button>
               </div>
+              )}
 
+              {conArmada && (
+                <div className="rounded-lg border border-primary/30 bg-primary/5 p-3.5 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-primary">
+                      {t("planes.especial.titulo")}
+                    </span>
+                    <span className="text-sm font-bold">{t("planes.especial.precio")}</span>
+                  </div>
+                  <p className="text-xs text-muted-foreground leading-relaxed">
+                    {t("planes.especial.descripcion")}
+                  </p>
+                </div>
+              )}
               {conNiveles && (
                 <SelectorNivel
                   nivel={selectedNivel}
@@ -887,6 +905,7 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
                     <p className="text-xs text-muted-foreground">{t("billing.addCardNote")}</p>
                   </div>
 
+                  {!conArmada && (
                   <div className="space-y-1.5">
                     <SpecularActionButton
                       tone="money"
@@ -898,6 +917,7 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
                     </SpecularActionButton>
                     <p className="text-xs text-muted-foreground">{t("billing.payCashNote")}</p>
                   </div>
+                  )}
                 </div>
 
                 {subscription?.status !== "active" && (

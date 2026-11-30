@@ -2686,6 +2686,11 @@
     }
   },
   "planes": {
+    "especial": {
+      "titulo": "Armada Plan",
+      "precio": "MXN $800 per month",
+      "descripcion": "Includes everything in Premium plus your loyalty program extras. Charged by card only, every month."
+    },
     "names": {
       "basico": "Basic",
       "pro": "Pro",
