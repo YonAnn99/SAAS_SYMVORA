@@ -28,6 +28,49 @@ async function findUserByEmail(
   email: string
 ): Promise<BusquedaUsuario> {
   const target = email.toLowerCase();
+
+  // Primero: filtro por correo en la Admin API (una sola cuenta, no el listado
+  // completo). Mide 1 fila en vez de recorrer todas las paginas, que es lo que
+  // falla cuando la base esta lenta.
+  const porFiltro = await buscarPorFiltro(target);
+  if (porFiltro.ok) return porFiltro;
+
+  // Respaldo: el listado paginado de siempre.
+  return buscarEnListado(supabase, target);
+}
+
+/** Busca por correo con el filtro de la Admin API (solo lectura, con tiempo maximo). */
+async function buscarPorFiltro(target: string): Promise<BusquedaUsuario> {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!url || !key) return { ok: false };
+  try {
+    const res = await fetch(
+      `${url}/auth/v1/admin/users?page=1&per_page=5&filter=${encodeURIComponent(target)}`,
+      {
+        headers: { apikey: key, Authorization: `Bearer ${key}` },
+        signal: AbortSignal.timeout(8000),
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) {
+      console.error("[key-login] filtro de usuarios respondio", res.status);
+      return { ok: false };
+    }
+    const json = (await res.json()) as { users?: User[] };
+    const found = (json.users ?? []).find((u) => u.email?.toLowerCase() === target);
+    return { ok: true, user: found ?? null };
+  } catch (err) {
+    console.error("[key-login] filtro de usuarios fallo:", err);
+    return { ok: false };
+  }
+}
+
+/** Respaldo: listado paginado completo (lento con muchas cuentas). */
+async function buscarEnListado(
+  supabase: SupabaseClient,
+  target: string
+): Promise<BusquedaUsuario> {
   const PER_PAGE = 1000;
   // Cota dura: evita un bucle infinito si la API devolviera un nextPage ciclico.
   const MAX_PAGES = 100;
