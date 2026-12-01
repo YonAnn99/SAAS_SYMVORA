@@ -2,7 +2,8 @@
 
 import { useEffect } from "react";
 import { usePlan } from "@/hooks/use-plan";
-import { TEMA_ARMADA, olvidarTema, recordarTema } from "@/lib/tema-plan";
+import { useModulos } from "@/hooks/use-modulos";
+import { TEMA_ARMADA, debePintarTemaArmada, olvidarTema, recordarTema } from "@/lib/tema-plan";
 
 /**
  * Pone `data-tema="armada"` en <html> cuando el negocio tiene el plan especial Armada
@@ -14,11 +15,12 @@ import { TEMA_ARMADA, olvidarTema, recordarTema } from "@/lib/tema-plan";
  */
 export function TemaPlan() {
   const { planEspecial, listo } = usePlan();
+  const { temaPanel, listoTema } = useModulos();
 
   useEffect(() => {
-    if (!listo) return;
+    if (!listo || !listoTema) return;
     const raiz = document.documentElement;
-    if (planEspecial === TEMA_ARMADA) {
+    if (debePintarTemaArmada(planEspecial, temaPanel)) {
       raiz.dataset.tema = TEMA_ARMADA;
       recordarTema(TEMA_ARMADA);
     } else {
@@ -28,7 +30,7 @@ export function TemaPlan() {
     return () => {
       delete raiz.dataset.tema;
     };
-  }, [planEspecial, listo]);
+  }, [planEspecial, listo, temaPanel, listoTema]);
 
   return null;
 }

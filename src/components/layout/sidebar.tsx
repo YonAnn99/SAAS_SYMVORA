@@ -140,7 +140,7 @@ function SidebarContent({ collapsed, onCollapsedChange }: SidebarProps) {
             width={120}
             height={28}
             className={cn(
-              "h-6 w-auto object-contain flex-shrink-0 transition-all duration-200",
+              "h-6 w-auto object-contain flex-shrink-0 transition-all duration-200 xl:h-7 2xl:h-8",
               // La barra siempre es oscura: logo en blanco.
               "invert",
               collapsed && "mx-auto"
@@ -148,7 +148,7 @@ function SidebarContent({ collapsed, onCollapsedChange }: SidebarProps) {
             priority
           />
           {!collapsed && (
-            <span className="text-sm font-bold tracking-tight whitespace-nowrap text-white">
+            <span className="text-base font-bold tracking-tight whitespace-nowrap text-white xl:text-lg 2xl:text-2xl">
               SYMVORA
             </span>
           )}

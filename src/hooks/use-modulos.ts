@@ -36,6 +36,8 @@ interface ModulosStore {
    * el POS cambia en cuanto el dueño mueve el interruptor. `null` = cargando.
    */
   terminalExterna: boolean | null;
+  /** `configuracion_json.tema_panel`: "symvora" = el panel no pinta el tema Armada. `null` = el tema sigue al plan. */
+  temaPanel: string | null;
   cargando: boolean;
   cargar: (tenantId: string) => Promise<void>;
   setModulo: (clave: ClaveModulo, valor: boolean) => void;
@@ -49,6 +51,7 @@ const useModulosStore = create<ModulosStore>((set, get) => ({
   tenantId: null,
   modulos: TODOS_ENCENDIDOS,
   terminalExterna: null,
+  temaPanel: null,
   ticketConfig: TICKET_CONFIG_DEFAULT,
   cargando: false,
   cargar: async (tenantId) => {
@@ -65,16 +68,18 @@ const useModulosStore = create<ModulosStore>((set, get) => ({
         modulos_activos?: unknown;
         pos_config?: { terminal_externa?: unknown } | null;
         ticket_config?: unknown;
+        tema_panel?: unknown;
       } | null;
       set({
         tenantId,
         modulos: normalizarModulos(json?.modulos_activos),
         terminalExterna: json?.pos_config?.terminal_externa === true,
+        temaPanel: json?.tema_panel === "symvora" ? "symvora" : null,
         ticketConfig: normalizarTicketConfig(json?.ticket_config),
       });
     } catch {
       // Ante un fallo de red no se bloquea "Tarjeta": misma regla que los modulos.
-      set({ tenantId, modulos: TODOS_ENCENDIDOS, terminalExterna: true, ticketConfig: TICKET_CONFIG_DEFAULT });
+      set({ tenantId, modulos: TODOS_ENCENDIDOS, terminalExterna: true, temaPanel: null, ticketConfig: TICKET_CONFIG_DEFAULT });
     } finally {
       set({ cargando: false });
     }
@@ -89,6 +94,7 @@ export function useModulos() {
   const {
     modulos,
     terminalExterna,
+    temaPanel,
     ticketConfig,
     cargar,
     setModulo,
@@ -100,5 +106,8 @@ export function useModulos() {
     if (tenantId) void cargar(tenantId);
   }, [tenantId, cargar]);
 
-  return { modulos, setModulo, terminalExterna, setTerminalExterna, ticketConfig, setTicketConfig };
+  // Ya cargó la configuración de ESTE negocio (no el valor por defecto de antes).
+  const listoTema = useModulosStore((s) => s.tenantId !== null && s.tenantId === tenantId && !s.cargando);
+
+  return { modulos, setModulo, terminalExterna, setTerminalExterna, temaPanel, listoTema, ticketConfig, setTicketConfig };
 }

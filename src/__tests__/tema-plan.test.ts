@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { TEMA_ARMADA, temaGuardado } from "@/lib/tema-plan";
+import { TEMA_ARMADA, debePintarTemaArmada, temaGuardado } from "@/lib/tema-plan";
 
 describe("temaGuardado", () => {
   it("aplica el tema Armada en el panel", () => {
@@ -31,5 +31,20 @@ describe("temaGuardado", () => {
     ]) {
       expect(temaGuardado("armada", ruta), ruta).toBeNull();
     }
+  });
+});
+
+describe("debePintarTemaArmada", () => {
+  it("pinta Armada con el plan especial y sin el interruptor de Symvora", () => {
+    expect(debePintarTemaArmada("armada", null)).toBe(true);
+  });
+
+  it("no pinta con el interruptor de Symvora, aunque tenga el plan", () => {
+    expect(debePintarTemaArmada("armada", "symvora")).toBe(false);
+  });
+
+  it("nunca pinta sin el plan especial", () => {
+    expect(debePintarTemaArmada(null, null)).toBe(false);
+    expect(debePintarTemaArmada(null, "symvora")).toBe(false);
   });
 });

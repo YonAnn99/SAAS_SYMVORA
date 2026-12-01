@@ -14,6 +14,14 @@ export const TEMA_ARMADA = "armada";
 export const RUTAS_SIN_TEMA =
   "^/(es|en)?/?$|^/(es|en)/(auth|login|signup|reset-password|completar-registro|instalar|tarjeta|catalogo|aprende|nosotros|demo|eliminar-cuenta|aviso-privacidad|terminos|politica-cookies|punto-de-venta)(/|$)";
 
+/**
+ * ¿Pinta el panel el tema Armada? Solo con el plan especial y sin el interruptor de Symvora
+ * (`configuracion_json.tema_panel`). Las FUNCIONES de Armada no cambian por esto, solo los colores.
+ */
+export function debePintarTemaArmada(planEspecial: string | null | undefined, temaPanel: string | null | undefined): boolean {
+  return planEspecial === TEMA_ARMADA && temaPanel !== "symvora";
+}
+
 /** Valor que debe aplicarse en esta ruta, o `null`. Pura: se prueba sin navegador. */
 export function temaGuardado(valor: string | null | undefined, ruta: string): string | null {
   if (valor !== TEMA_ARMADA) return null;
