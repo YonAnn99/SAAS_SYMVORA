@@ -2689,7 +2689,21 @@
     "especial": {
       "titulo": "Armada Plan",
       "precio": "MXN $800 per month",
-      "descripcion": "Includes everything in Premium plus your loyalty program extras. Charged by card only, every month."
+      "descripcion": "Cash payment every month. You receive a code by WhatsApp or email and enter it here to activate your month.",
+      "codigoTitulo": "Activation code",
+      "codigoPlaceholder": "Enter your code",
+      "codigoBoton": "Activate",
+      "codigoAyuda": "Each code activates one month starting from the end of your trial.",
+      "canjeado": "Plan activated until {fecha}.",
+      "errores": {
+        "codigo_invalido": "The code is not valid.",
+        "codigo_usado": "That code was already used.",
+        "codigo_vencido": "That code has expired. Ask for a new one.",
+        "plan_no_disponible": "Your account does not have the Armada plan.",
+        "demasiados_intentos": "Too many attempts. Wait a moment.",
+        "peticion_invalida": "Check the code.",
+        "error_servidor": "Could not activate. Try again."
+      }
     },
     "names": {
       "basico": "Basic",

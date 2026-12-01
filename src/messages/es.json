@@ -2689,7 +2689,21 @@
     "especial": {
       "titulo": "Plan Armada",
       "precio": "$800 MXN al mes",
-      "descripcion": "Incluye todo lo de Premium y los extras de tu programa de lealtad. Se cobra solo con tarjeta, cada mes."
+      "descripcion": "Pago en efectivo cada mes. Recibes un código por WhatsApp o correo y lo ingresas aquí para activar tu mes.",
+      "codigoTitulo": "Código de activación",
+      "codigoPlaceholder": "Escribe tu código",
+      "codigoBoton": "Activar",
+      "codigoAyuda": "Cada código activa un mes a partir del fin de tu prueba.",
+      "canjeado": "Plan activado hasta el {fecha}.",
+      "errores": {
+        "codigo_invalido": "El código no es válido.",
+        "codigo_usado": "Ese código ya fue usado.",
+        "codigo_vencido": "Ese código ya venció. Pide uno nuevo.",
+        "plan_no_disponible": "Tu cuenta no tiene el plan Armada.",
+        "demasiados_intentos": "Demasiados intentos. Espera un rato.",
+        "peticion_invalida": "Revisa el código.",
+        "error_servidor": "No se pudo activar. Intenta de nuevo."
+      }
     },
     "names": {
       "basico": "Básico",

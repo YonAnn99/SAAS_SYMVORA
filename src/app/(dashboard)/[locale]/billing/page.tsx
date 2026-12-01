@@ -127,7 +127,7 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
   const [selectedNivel, setSelectedNivel] = useState<Nivel>("pro");
   const { nivel: nivelActual, listo: planListo, sucursalesUsadas, planEspecial } = usePlan();
   // Plan especial de Armada Nutrition (`tenants.plan_especial`): un solo plan mensual, solo con tarjeta.
-  const conArmada = esPlanEspecialArmada(planEspecial) && !subscription?.last_payment_at;
+  const conArmada = esPlanEspecialArmada(planEspecial);
   const conNiveles = nivelesActivos() && !subscription?.last_payment_at && !conArmada;
   // El plan elegido no le cabe (sucursales activas de la prueba de más): se avisa y se bloquea el pago ANTES de pagar.
   const planNoCabe = conNiveles && planListo && !nivelQueCabe(selectedNivel, sucursalesUsadas);
@@ -267,6 +267,32 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
       : data.error === "cambio_de_nivel_no_disponible"
         ? t("planes.errors.changeNotAvailable")
         : data.error || t("common.error");
+
+  const [codigoArmada, setCodigoArmada] = useState("");
+  const [canjeando, setCanjeando] = useState(false);
+  const handleCanjearCodigoArmada = async () => {
+    if (!tenantId) return;
+    setCanjeando(true);
+    try {
+      const response = await fetch("/api/armada/canjear-codigo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tenant_id: tenantId, codigo: codigoArmada }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (response.ok && data.ok) {
+        toast.success(t("planes.especial.canjeado", { fecha: new Date(data.activo_hasta).toLocaleDateString("es-MX") }));
+        setCodigoArmada("");
+        await fetchSubscription();
+      } else {
+        toast.error(t(`planes.especial.errores.${data.error ?? "error_servidor"}`));
+      }
+    } catch {
+      toast.error(t("common.error"));
+    } finally {
+      setCanjeando(false);
+    }
+  };
 
   const handleAddCard = async () => {
     if (!tenantId) return;
@@ -893,6 +919,31 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
                   )}
 
                 <div className="flex flex-col gap-4">
+                  {conArmada && (
+                  <div className="space-y-1.5">
+                    <label htmlFor="codigo-armada" className="text-xs font-medium">{t("planes.especial.codigoTitulo")}</label>
+                    <div className="flex gap-2">
+                      <input
+                        id="codigo-armada"
+                        value={codigoArmada}
+                        onChange={(e) => setCodigoArmada(e.target.value.toUpperCase())}
+                        placeholder={t("planes.especial.codigoPlaceholder")}
+                        autoComplete="off"
+                        className="flex-1 h-9 rounded-md border bg-background px-3 text-sm font-mono tracking-wider"
+                      />
+                      <SpecularActionButton
+                        tone="money"
+                        onClick={handleCanjearCodigoArmada}
+                        disabled={canjeando || !tenantId || codigoArmada.trim().length < 8}
+                        className="h-9 px-4"
+                      >
+                        {t("planes.especial.codigoBoton")}
+                      </SpecularActionButton>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{t("planes.especial.codigoAyuda")}</p>
+                  </div>
+                  )}
+                  {!conArmada && (
                   <div className="space-y-1.5">
                     <SpecularActionButton
                       tone="money"
@@ -904,6 +955,7 @@ const [subscription, setSubscription] = useState<Subscription | null>(null);
                     </SpecularActionButton>
                     <p className="text-xs text-muted-foreground">{t("billing.addCardNote")}</p>
                   </div>
+                  )}
 
                   {!conArmada && (
                   <div className="space-y-1.5">
