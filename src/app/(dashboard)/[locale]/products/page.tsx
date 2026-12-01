@@ -429,7 +429,7 @@ export default function ProductsPage() {
                   render={
                     <SpecularActionButton
                       tone="principal"
-                      className="h-8 w-full gap-1.5 active:scale-[0.98] transition-transform"
+                      className="boton-principal-productos h-8 w-full gap-1.5 active:scale-[0.98] transition-transform"
                     />
                   }
                 >
@@ -466,7 +466,7 @@ export default function ProductsPage() {
             ) : (
               <SpecularActionButton
                 tone="principal"
-                className="h-8 w-full active:scale-[0.98] transition-transform"
+                className="boton-principal-productos h-8 w-full active:scale-[0.98] transition-transform"
                 onClick={openCreateDialog}
               >
                 {t("products.addProduct")}

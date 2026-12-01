@@ -51,6 +51,7 @@ import { Button } from "@/components/ui/button";
 import { usePosLealtad } from "@/features/lealtad/use-pos-lealtad";
 import { TiraLealtadPos } from "@/features/lealtad/components/tira-lealtad-pos";
 import { aplicarPremio, codigoDesdeEscaneo } from "@/features/lealtad/lealtad";
+import { calcularDescuentos } from "@/features/lealtad/dinamicas";
 import type { EstadoTarjeta } from "@/features/lealtad/types";
 import { numeroOperacion } from "@/features/pos/ticket-format";
 import { celebrarVenta } from "@/features/pos/celebracion-venta";
@@ -350,10 +351,54 @@ export default function POSPage() {
     premioCalculado !== null &&
     !premioCalculado.faltaProducto;
   const itemsCobro = canjearPremio && premioCalculado ? premioCalculado.items : items;
-  const totalsCobro = canjearPremio ? calculateSaleTotals(itemsCobro, includeIva) : totals;
+  // Plan Armada: descuento de nivel y canje de puntos, sobre lo que queda despues del premio.
+  // Mismo orden que `complete_sale_dinamicas` (migracion 153): manual -> premio -> nivel -> puntos.
+  // El servidor los vuelve a calcular; aqui solo se muestra el total que va a cobrar.
+  const dinamicaCobro = (() => {
+    const d = lealtad.dinamicas;
+    if (!d || !lealtad.tarjeta || conTerminal || correccion) return null;
+    const base = calculateSaleTotals(itemsCobro, includeIva);
+    const premioSellos = canjearPremio && premioCalculado ? premioCalculado.monto : 0;
+    const r = calcularDescuentos({
+      subtotal: base.subtotal,
+      descuentoManual: Math.round((base.descuento - premioSellos) * 100) / 100,
+      premioSellos,
+      // Con cupon de regreso no aplica el nivel (el cupon lo reemplaza).
+      nivel: lealtad.usarCupon || !d.nivel
+        ? null
+        : { nombre: d.nivel.nombre, descuento_pct: d.nivel.descuento_pct, gasto_minimo: d.nivel.gasto_minimo },
+      tarjeta: { permite_niveles: d.permite_niveles, permite_cashback: d.permite_cashback, regla_vip: d.regla_vip },
+      config: {
+        niveles_activos: d.niveles_activos,
+        cashback_activo: d.cashback_activo,
+        cashback_pct: d.cashback_pct,
+        puntos_por_peso: d.puntos_por_peso,
+      },
+      puntosDisponibles: d.puntos,
+      // Con tarjeta compartida o cupon no se canjean puntos.
+      puntosACanjear: lealtad.prestada || lealtad.usarCupon ? 0 : lealtad.canjearPuntos,
+    });
+    const cupon = lealtad.usarCupon
+      ? Math.round((Math.max(base.subtotal - base.descuento, 0) * d.reactivacion_pct) / 100 * 100) / 100
+      : 0;
+    return { ...r, cupon, aplicado: Math.round((r.nivelMonto + r.canjePuntos + cupon) * 100) / 100 };
+  })();
+  const aplicadoDinamicas = dinamicaCobro?.aplicado ?? 0;
+  const itemsCobroFinal =
+    aplicadoDinamicas > 0
+      ? aplicarPremio(itemsCobro, { tipo: "monto", productoId: null, varianteId: null, valor: aplicadoDinamicas }).items
+      : itemsCobro;
+  const totalsCobro =
+    canjearPremio || aplicadoDinamicas > 0 ? calculateSaleTotals(itemsCobroFinal, includeIva) : totals;
   const premioLealtad =
-    canjearPremio && premioCalculado && lealtad.programa
-      ? { etiqueta: lealtad.programa.premio_descripcion, monto: premioCalculado.monto }
+    (canjearPremio && premioCalculado && lealtad.programa) || aplicadoDinamicas > 0
+      ? {
+          etiqueta:
+            canjearPremio && lealtad.programa
+              ? `${t("pos.lealtad.premio")}: ${lealtad.programa.premio_descripcion}`
+              : t("pos.lealtad.descuento"),
+          monto: (canjearPremio && premioCalculado ? premioCalculado.monto : 0) + aplicadoDinamicas,
+        }
       : null;
 
   // Elegir cliente adjunta su tarjeta (si tiene) y suelta la del anterior.
@@ -855,6 +900,10 @@ export default function POSPage() {
             // Con terminal no llega aqui (`startTerminalSale`), sin sello.
             tarjetaLealtadId: lealtad.tarjeta?.id ?? null,
             canjearPremio,
+            dinamicas: Boolean(lealtad.dinamicas),
+            canjearPuntos: lealtad.canjearPuntos,
+            prestada: lealtad.prestada,
+            usarCupon: lealtad.usarCupon,
           })) as { id?: string; lealtad?: EstadoTarjeta; cancelacion?: RespuestaCancelacion } | null;
 
       if (correccion) {
@@ -1010,6 +1059,14 @@ export default function POSPage() {
         programa={lealtad.programa}
         canjear={canjearPremio}
         onCanjear={lealtad.setCanjear}
+        dinamicas={lealtad.dinamicas}
+        canjearPuntos={lealtad.canjearPuntos}
+        onCanjearPuntos={lealtad.setCanjearPuntos}
+        prestada={lealtad.prestada}
+        onPrestada={lealtad.setPrestada}
+        usarCupon={lealtad.usarCupon}
+        onUsarCupon={lealtad.setUsarCupon}
+        onEntregarCumple={lealtad.entregarCumple}
         onQuitar={lealtad.soltar}
         conTerminal={conTerminal}
         faltaProducto={Boolean(premioCalculado?.faltaProducto)}

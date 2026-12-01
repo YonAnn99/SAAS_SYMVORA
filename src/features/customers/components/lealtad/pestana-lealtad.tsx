@@ -29,6 +29,8 @@ import { NewCustomerDialog } from "../new-customer-dialog";
 import { FormularioPrograma } from "./formulario-programa";
 import { QrMostrador } from "./qr-mostrador";
 import { VentanaTarjeta, type TarjetaParaVentana } from "./ventana-tarjeta";
+import { PanelDinamicas } from "./panel-dinamicas";
+import { usePlan } from "@/hooks/use-plan";
 
 type Lealtad = ReturnType<typeof useLealtad>;
 
@@ -38,10 +40,10 @@ const GraficaSellos = dynamic(() => import("./grafica-sellos").then((m) => m.Gra
   loading: () => <div className={`${ALTO_GRAFICA_CHICA} w-full animate-pulse rounded-md bg-muted`} />,
 });
 
-type Filtro = "todas" | "un-sello" | "premio" | "inactivas" | "qr";
+type Filtro = "todas" | "un-sello" | "premio" | "inactivas" | "qr" | "entreno";
 
 /** El texto de cada filtro es `customers.loyalty.tab.filters.<valor>`. */
-const FILTROS: Filtro[] = ["todas", "un-sello", "premio", "inactivas", "qr"];
+const FILTROS: Filtro[] = ["todas", "un-sello", "premio", "inactivas", "qr", "entreno"];
 
 function diasTexto(dias: number | null, tl: (clave: string, valores?: Record<string, number>) => string): string {
   if (dias == null) return "—";
@@ -61,6 +63,7 @@ export function paraVentana(t: TarjetaConCliente): TarjetaParaVentana {
     codigo: t.codigo,
     sellos: t.sellos,
     clienteNombre: t.cliente?.nombre ?? "Cliente",
+    clienteEntreno: t.cliente?.es_entreno === true,
     clienteEmail: t.cliente?.email ?? null,
   };
 }
@@ -84,6 +87,8 @@ export function PestanaLealtad({
   onClienteCreado: () => void;
 }) {
   const { programa, tarjetas, resumen, cargando, guardando, guardar, emitir, ajustar, refrescar } = lealtad;
+  // Dinamicas (niveles, cashback, VIP) solo con el plan especial de Armada (migracion 153).
+  const { planEspecial } = usePlan();
   const tl = useTranslations("customers.loyalty.tab");
   const locale = useLocale();
   const [configAbierta, setConfigAbierta] = useState(false);
@@ -105,6 +110,7 @@ export function PestanaLealtad({
     const porFiltro = tarjetas.filter((t) => {
       if (filtro === "todas") return true;
       if (filtro === "qr") return t.origen === "qr";
+      if (filtro === "entreno") return t.cliente?.es_entreno === true;
       if (!t.activa) return false;
       const p = progreso(t.sellos, metaPrograma);
       if (filtro === "un-sello") return p.faltan === 1;
@@ -293,6 +299,14 @@ export function PestanaLealtad({
         )}
       </Card>
 
+      {planEspecial === "armada" && (
+        <Card>
+          <CardContent className="pt-6">
+            <PanelDinamicas tenantId={tenantId} puedeConfigurar={puedeConfigurar} />
+          </CardContent>
+        </Card>
+      )}
+
       {programa.alta_publica && (
         <QrMostrador programa={programa} puedeConfigurar={puedeConfigurar} onCodigoCambiado={refrescar} />
       )}
@@ -330,7 +344,7 @@ export function PestanaLealtad({
         <CardContent>
           {tarjetas.length > 0 && (
             <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1" role="radiogroup" aria-label={tl("filterCards")}>
-              {FILTROS.map((f) => (
+              {FILTROS.filter((f) => f !== "entreno" || planEspecial === "armada").map((f) => (
                 <button
                   key={f}
                   type="button"
@@ -383,6 +397,9 @@ export function PestanaLealtad({
                               >
                                 QR
                               </span>
+                            )}
+                            {t.cliente?.es_entreno && (
+                              <span className="shrink-0 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold">{tl("filters.entreno")}</span>
                             )}
                           </div>
                         </TableCell>
@@ -441,7 +458,7 @@ export function PestanaLealtad({
         </CardContent>
       </Card>
 
-      <VentanaTarjeta tarjeta={ventana} programa={programa} onOpenChange={(a) => !a && setVentana(null)} />
+      <VentanaTarjeta tarjeta={ventana} programa={programa} dinamicasArmada={planEspecial === "armada"} puedeConfigurar={puedeConfigurar} onOpenChange={(a) => !a && setVentana(null)} />
 
       <AjustarSellosDialog
         tarjeta={ajustando}

@@ -276,7 +276,7 @@ export function PosCart({
             />
             {premioLealtad && premioLealtad.monto > 0 && (
               <div className="flex justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400">
-                <span className="truncate">Premio: {premioLealtad.etiqueta}</span>
+                <span className="truncate">{premioLealtad.etiqueta}</span>
                 <span className="shrink-0 font-mono">-{formatear(premioLealtad.monto)}</span>
               </div>
             )}

@@ -46,11 +46,15 @@ export function construirClaseLealtad(
   tarjeta: TarjetaPublica,
   origenWeb: string,
 ): GoogleWalletLoyaltyClass {
-  const hexColor = tarjeta.color_fondo || (tarjeta.paleta === "oscura" ? "#0F172A" : "#1E3A8A");
+  // Tema Armada (migracion 154): clase propia con su color, para no chocar con la del programa.
+  const armada = tarjeta.tema === "armada";
+  const hexColor = armada
+    ? "#0E0B16"
+    : tarjeta.color_fondo || (tarjeta.paleta === "oscura" ? "#0F172A" : "#1E3A8A");
   const logoUri = tarjeta.logo_url?.startsWith("https://") ? tarjeta.logo_url : `${origenWeb}${LOGO_RESPALDO}`;
 
   return {
-    id: idClaseWallet(issuerId, programaId),
+    id: idClaseWallet(issuerId, armada ? `${programaId}:armada` : programaId),
     issuerName: tarjeta.negocio,
     programName: tarjeta.programa || "Tarjeta de lealtad",
     programLogo: {

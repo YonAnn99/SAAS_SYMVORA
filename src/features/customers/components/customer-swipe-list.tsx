@@ -144,6 +144,9 @@ export function CustomerSwipeList({
             <div className="min-w-0 flex-1">
               <p className="truncate text-sm font-medium">
                 {c.nombre}
+                {(c as { es_entreno?: boolean | null }).es_entreno && (
+                  <span className="ml-1.5 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold">{t("form.trainingBadge")}</span>
+                )}
                 {sellos !== null && metaSellos !== null && (
                   <span className="ml-2 font-mono text-[11px] opacity-60">
                     {sellos}/{metaSellos}

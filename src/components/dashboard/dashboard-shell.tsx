@@ -18,6 +18,7 @@ import { BajaPendiente } from "@/features/cuenta/baja-pendiente";
 import { TenantProvider } from "@/contexts/tenant-context";
 import { SucursalProvider } from "@/contexts/sucursal-context";
 import { ConfirmarProvider } from "@/components/ui/confirmar";
+import { TemaPlan } from "@/components/dashboard/tema-plan";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const [searchOpen, setSearchOpen] = useState(false);
@@ -51,6 +52,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       <TutorialProvider>
       {/* Una sola ventana de "¿Seguro?" para todo el panel (ver `confirmar.tsx`). */}
       <ConfirmarProvider>
+        {/* Paleta Armada (solo negocios con plan especial). No pinta nada. */}
+        <TemaPlan />
         {/* `sticky`: refuerzo. El panel ya descuenta su alto y la pagina no se
             desplaza, pero si algo vuelve a hacerla mas alta, el aviso (p. ej.
             "Tu prueba termina hoy") sigue a la vista en vez de irse con el scroll. */}

@@ -35,6 +35,7 @@ export async function createCustomer(
       regimen_fiscal_receptor: form.regimen_fiscal_receptor || null,
       uso_cfdi: form.uso_cfdi || null,
       codigo_postal: form.codigo_postal || null,
+      es_entreno: form.es_entreno,
     })
     .select()
     .single();
@@ -44,6 +45,10 @@ export async function createCustomer(
 }
 
 export interface CustomerUpdate {
+  /** Mes de cumpleanos 1-12 (plan especial de Armada; migracion 155). */
+  mes_cumple?: number | null;
+  /** Etiqueta «Entreno» (solo Armada; migración 157). */
+  es_entreno?: boolean;
   nombre: string;
   telefono: string | null;
   email: string | null;

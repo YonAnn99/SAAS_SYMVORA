@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 import { Gift, Stamp, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { progreso } from "../lealtad";
-import type { TarjetaConCliente } from "../lealtad-service";
+import type { EstadoDinamicas, TarjetaConCliente } from "../lealtad-service";
 import type { ProgramaLealtad } from "../types";
 
 /**
@@ -24,6 +24,14 @@ export function TiraLealtadPos({
   faltaProducto,
   onAgregarProductoPremio,
   totalVenta,
+  dinamicas,
+  canjearPuntos,
+  onCanjearPuntos,
+  onEntregarCumple,
+  prestada,
+  onPrestada,
+  usarCupon,
+  onUsarCupon,
 }: {
   tarjeta: TarjetaConCliente;
   programa: ProgramaLealtad;
@@ -37,6 +45,15 @@ export function TiraLealtadPos({
   onAgregarProductoPremio?: () => void;
   /** Total de esta venta (con IVA y descuentos), para decir si alcanza la compra minima. */
   totalVenta: number;
+  /** Plan Armada: nivel y puntos de la tarjeta (migracion 153). Null en los demas negocios. */
+  dinamicas?: EstadoDinamicas | null;
+  canjearPuntos?: number;
+  onCanjearPuntos?: (puntos: number) => void;
+  onEntregarCumple?: () => Promise<void> | void;
+  prestada?: boolean;
+  onPrestada?: (v: boolean) => void;
+  usarCupon?: boolean;
+  onUsarCupon?: (v: boolean) => void;
 }) {
   const { formatear } = useMoneda();
   const t = useTranslations("customers.loyalty.pos");
@@ -108,6 +125,62 @@ export function TiraLealtadPos({
           </p>
         )
       )}
+      {dinamicas ? (
+        <div className="mt-2 space-y-1 border-t border-border pt-2 text-[11px]">
+          {dinamicas.promo_texto ? <p className="text-amber-700 dark:text-amber-400">{t("dinamicas.promo", { texto: dinamicas.promo_texto })}</p> : null}
+          {dinamicas.compartida_activa && dinamicas.permite_compartida && onPrestada ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 flex-1">{t("dinamicas.compartida")}</p>
+              <Button type="button" variant={prestada ? "default" : "outline"} size="sm" className="h-6 px-2 text-xs" onClick={() => onPrestada(!prestada)}>
+                {prestada ? t("dinamicas.quitarCompartida") : t("dinamicas.usarCompartida")}
+              </Button>
+            </div>
+          ) : null}
+          {dinamicas.cupon_disponible && onUsarCupon ? (
+            <div className="flex items-center justify-between gap-2">
+              <p className="min-w-0 flex-1">{t("dinamicas.cupon", { pct: dinamicas.reactivacion_pct })}</p>
+              <Button type="button" variant={usarCupon ? "default" : "outline"} size="sm" className="h-6 px-2 text-xs" onClick={() => onUsarCupon(!usarCupon)}>
+                {usarCupon ? t("dinamicas.quitarCupon") : t("dinamicas.usarCupon")}
+              </Button>
+            </div>
+          ) : null}
+          {dinamicas.cumple_disponible && onEntregarCumple ? (
+            <div className="flex items-center gap-2">
+              <p className="min-w-0 flex-1">{t("dinamicas.cumple")}</p>
+              <Button type="button" size="sm" className="h-6 px-2 text-xs" onClick={() => void onEntregarCumple()}>
+                {t("dinamicas.entregarCumple")}
+              </Button>
+            </div>
+          ) : null}
+          <p>
+            {dinamicas.regla_vip
+              ? t("dinamicas.vip", { regla: dinamicas.regla_vip })
+              : dinamicas.nivel
+                ? t("dinamicas.nivel", { nombre: dinamicas.nivel.nombre, pct: dinamicas.nivel.descuento_pct })
+                : t("dinamicas.sinNivel")}
+          </p>
+          <div className="flex items-center gap-2">
+            <p className="min-w-0 flex-1 truncate">
+              {t("dinamicas.puntos", {
+                nombre: dinamicas.nombre_puntos,
+                puntos: dinamicas.puntos,
+                pesos: formatear(dinamicas.puntos),
+              })}
+            </p>
+            {dinamicas.puntos > 0 && onCanjearPuntos ? (
+              canjearPuntos && canjearPuntos > 0 ? (
+                <Button type="button" variant="ghost" size="sm" className="h-6 px-2 text-xs" onClick={() => onCanjearPuntos(0)}>
+                  {t("dinamicas.quitarCanje")}
+                </Button>
+              ) : (
+                <Button type="button" size="sm" className="h-6 px-2 text-xs" onClick={() => onCanjearPuntos(dinamicas.puntos)}>
+                  {t("dinamicas.canjear")}
+                </Button>
+              )
+            ) : null}
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

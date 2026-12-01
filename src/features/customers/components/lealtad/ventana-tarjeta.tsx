@@ -16,6 +16,7 @@ import { useCurrentTenant } from "@/hooks/use-current-tenant";
 import { TarjetaVisual } from "@/features/lealtad/components/tarjeta-visual";
 import { textoProgreso, urlTarjeta } from "@/features/lealtad/lealtad";
 import { qrSvg } from "@/features/lealtad/qr";
+import { DinamicasTarjeta } from "./dinamicas-tarjeta";
 import type { ProgramaLealtad } from "@/features/lealtad/types";
 
 export interface TarjetaParaVentana {
@@ -23,6 +24,7 @@ export interface TarjetaParaVentana {
   codigo: string;
   sellos: number;
   clienteNombre: string;
+  clienteEntreno?: boolean;
   clienteEmail: string | null;
 }
 
@@ -33,10 +35,15 @@ export interface TarjetaParaVentana {
 export function VentanaTarjeta({
   tarjeta,
   programa,
+  dinamicasArmada = false,
+  puedeConfigurar = false,
   onOpenChange,
 }: {
   tarjeta: TarjetaParaVentana | null;
   programa: ProgramaLealtad;
+  /** Plan especial (migracion 153): muestra puntos, nivel y regla VIP de la tarjeta. */
+  dinamicasArmada?: boolean;
+  puedeConfigurar?: boolean;
   onOpenChange: (abierta: boolean) => void;
 }) {
   const locale = useLocale();
@@ -109,7 +116,12 @@ export function VentanaTarjeta({
     <Dialog open onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92dvh] max-w-md overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-base">{t("title", { nombre: tarjeta.clienteNombre })}</DialogTitle>
+          <DialogTitle className="text-base">
+            {t("title", { nombre: tarjeta.clienteNombre })}
+            {tarjeta.clienteEntreno && (
+              <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 align-middle text-[10px] font-semibold">{t("trainingBadge")}</span>
+            )}
+          </DialogTitle>
           <DialogDescription className="text-xs">
             {t("desc")}
           </DialogDescription>
@@ -123,9 +135,9 @@ export function VentanaTarjeta({
               logoUrl: tenantLogo,
               programa: programa.nombre,
               paleta: programa.paleta,
-              colorAcento: programa.color_acento,
+              colorAcento: dinamicasArmada ? "#7C3AED" : programa.color_acento,
               iconoSello: programa.icono_sello,
-              colorFondo: programa.color_fondo,
+              colorFondo: dinamicasArmada ? "#0E0B16" : programa.color_fondo,
               sellos: tarjeta.sellos,
               sellosMeta: programa.sellos_meta,
               premio: programa.premio_descripcion,
@@ -136,6 +148,10 @@ export function VentanaTarjeta({
             }}
           />
         </div>
+
+        {dinamicasArmada && (
+          <DinamicasTarjeta tarjetaId={tarjeta.id} puedeConfigurar={Boolean(puedeConfigurar)} />
+        )}
 
         <div className="grid grid-cols-2 gap-2">
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={copiar}>

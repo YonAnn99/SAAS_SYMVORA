@@ -4,6 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useState } from "rea
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { fijarAlcanceCache, vaciarCache } from "@/lib/cache-datos";
 import { vaciarCarritoGuardado } from "@/features/pos/stores/cart";
+import { olvidarTema } from "@/lib/tema-plan";
 import type { UserRole } from "@/lib/types/database";
 import { nombreCompleto } from "@/lib/nombre-usuario";
 import { MONEDA_POR_DEFECTO, monedaDe, type Moneda } from "@/lib/money";
@@ -136,6 +137,7 @@ export function TenantProvider({ children }: { children: React.ReactNode }) {
       if (evento === "SIGNED_OUT") {
         vaciarCache();
         vaciarCarritoGuardado();
+        olvidarTema();
       }
     });
     return () => subscription.unsubscribe();

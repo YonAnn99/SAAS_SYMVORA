@@ -96,6 +96,19 @@ export interface TarjetaPublica {
   premios_canjeados: number;
   cliente: string;
   activa: boolean;
+  /** Migracion 154: 'armada' solo para el negocio con plan especial; null en los demas. */
+  tema?: "armada" | null;
+  /** Migracion 154: nivel, puntos y VIP del plan especial. Null en los demas negocios. */
+  dinamicas?: {
+    nombre_puntos: string;
+    puntos: number;
+    cashback_activo: boolean;
+    nivel: { nombre: string; descuento_pct: number } | null;
+    regla_vip: string | null;
+    /** Migracion 155. */
+    promo_texto?: string | null;
+    cumple_disponible?: boolean;
+  } | null;
 }
 
 /** `programa_alta_publica` (migracion 121): lo que pinta la pagina del cartel. Nada de clientes ni montos. */

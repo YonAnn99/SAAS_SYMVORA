@@ -974,8 +974,30 @@ se pasa al POS de Symvora. Hay que agregar a las tarjetas de lealtad de Symvora 
 - [x] **Plan especial** (migraciones 150 y 151, aplicadas): `tenants.plan_especial = 'armada'` (solo el equipo lo cambia; un disparador lo protege).
   Plan propio de Conekta `symvora-armada-monthly-v1`, $800 MXN/mes, solo tarjeta, solo mensual. `/billing` muestra la tarjeta «Plan Armada» en
   vez del selector de niveles; el checkout y `cambiar-plan` lo reconocen. Interruptor encendido también en «SYMVORA» (cuenta de pruebas).
-  Primer cobro: al contratarlo al terminar la prueba.
-- [ ] **Extras de lealtad** (niveles por gasto, cashback, cumpleaños, promo relámpago, tarjeta compartida, reactivación, VIP): fases siguientes, cada una con su plan aprobado.
+  **Cobro en efectivo, sin Conekta (decisión 2026-11-30):** Armada paga $800 MXN al mes en efectivo, fuera del sistema. El equipo le
+  manda un código por WhatsApp o correo y ella lo ingresa en `/billing` (campo «Código de activación»). Migración 152: tabla
+  `codigos_plan_armada` (sin acceso para la app) y `canjear_codigo_plan_armada` (solo service_role, ruta `/api/armada/canjear-codigo`).
+  Cada código suma un mes desde el fin de su prueba (o desde hoy si ya venció), nivel Premium, un solo uso. Los códigos se generan por SQL
+  con `meses = 1`, `precio_mxn = 800`. El plan de Conekta `symvora-armada-monthly-v1` quedó creado y sin uso.
+- [x] **Fase 1 de lealtad (migraciones 153 y 154, 2026-12-01):** niveles por gasto histórico (`niveles_lealtad`), cashback en puntos
+  (`config_dinamicas_lealtad`, bienvenida al crear la tarjeta), regla VIP y permisos por tarjeta, ajuste de puntos con motivo.
+  - Solo con `tenants.plan_especial = 'armada'`. Los demás negocios usan las funciones de siempre: `complete_sale_lealtad` y `complete_sale` no se tocaron.
+  - Cobro: `complete_sale_dinamicas` (el POS la usa solo si el plan es Armada). Orden de descuentos: manual -> premio de sellos -> nivel -> puntos.
+    **Paridad SQL/TS:** `features/lealtad/dinamicas.ts` espeja la regla; si cambia una, cambia la otra (`dinamicas-lealtad.test.ts`).
+  - Gasto histórico = suma de ventas COMPLETADAS del cliente (no se acumula). Cancelar una venta revierte sus puntos (disparador `trg_revertir_puntos_venta`).
+  - Tema Armada (negro `#050507`, panel `#0e0b16`, acento `#7C3AED`) en la tarjeta pública, la vista previa del panel y el pase de Google Wallet (clase propia, `programa:armada`).
+  - Pendiente: tipografía Montserrat en la tarjeta; fase 2 (cumpleaños, promo relámpago, tarjeta compartida, reactivación con cupón).
+- [x] **Fase 2 de lealtad (migraciones 155 y 156):**
+  - 155 (no toca el cobro): mes de cumpleaños del cliente (`clientes.mes_cumple`), regalo de cumpleaños una vez al año (`entregar_cumple_lealtad`, movimiento `cumple`), promo relámpago solo informativa (`_promo_vigente_lealtad`).
+  - 156 (toca el cobro, solo Armada): `complete_sale_dinamicas` ahora tiene `p_prestada` y `p_usar_cupon` (19 parámetros; la firma de 17 se borró).
+    - Cupón de regreso: `reactivacion_pct` en lugar del nivel; sin regla VIP; se consume (`cupon`) y vuelve si la venta se cancela. Lo emite a mano `emitir_cupon_lealtad` (solo a tarjetas sin venir `reactivacion_dias`).
+    - Tarjeta compartida (`bono_compartida`): el amigo compra con la tarjeta del titular, recibe su descuento de nivel, la venta va SIN cliente (no suma al gasto), no suma sello ni cashback, no canjea nada; el titular recibe `compartida_bono_pts`.
+    - Orden de descuentos con cupón: manual -> premio -> cupón (o nivel) -> puntos. Espejo en `features/lealtad/dinamicas.ts` (`calcularCupon`).
+  - Pendiente de la fase 2: correos de Armada (`avisos-cobro`, `trial-notices`) y la tipografía Montserrat.
+- [x] **Etiqueta «Entreno» (migración 157, 2026-12-01):** `clientes.es_entreno` (default `false`) para quien solo va por consulta.
+  Un disparador lo fuerza a `false` fuera del plan Armada. Solo identifica: no cambia cobro, sellos, puntos ni la tarjeta pública
+  ni Google Wallet. Se marca en el alta y en la edición de cliente, se ve como insignia en Clientes y en Tarjetas de lealtad
+  (filtro «Entreno», solo Armada).
 - **Decisiones tomadas (2026-11-20):**
   - Exclusivo para UN negocio: interruptor «solo este negocio»; los demás no ven nada distinto. Sin interruptor por
     `if (tenant === X)` en el código: va por configuración del negocio (columna aditiva, a decidir al empezar).

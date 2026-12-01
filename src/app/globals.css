@@ -1242,3 +1242,34 @@ html.dark {
     animation: none;
   }
 }
+
+/* Tema Armada (plan especial, `tenants.plan_especial = 'armada'`): SOLO cambia colores del panel.
+   `TemaPlan` (components/dashboard/tema-plan.tsx) pone `data-tema="armada"` en <html>; sin el atributo no
+   aplica nada, así que los demás negocios no cambian. El logo y el menú quedan igual. */
+[data-tema="armada"]:not(.dark) {
+  --primary: #7C3AED;
+  --ring: #7C3AED;
+  --nav-bg: #7C3AED;
+  --sidebar-primary: #7C3AED;
+  --sidebar-ring: #7C3AED;
+  --sidebar-accent-foreground: #A78BFA;
+}
+
+/* Botón «Agregar producto» de Productos (tono `principal`, azul fijo): en Armada, morado. */
+[data-tema="armada"] .boton-principal-productos {
+  background-color: #7C3AED;
+  color: #FFFFFF;
+  --llenado: #5B21B6;
+  --llenado-texto: #FFFFFF;
+}
+
+.dark[data-tema="armada"] {
+  --primary: #7C3AED;
+  --ring: #7C3AED;
+  --nav-bg: #7C3AED;
+  --sidebar: #7C3AED;
+  --sidebar-accent: #6D28D9;
+  --sidebar-accent-foreground: #F5F3FF;
+  --sidebar-primary: #7C3AED;
+  --sidebar-ring: #7C3AED;
+}

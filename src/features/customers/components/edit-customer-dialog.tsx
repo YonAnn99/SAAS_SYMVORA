@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { usePlan } from "@/hooks/use-plan";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 import { logActivity } from "@/lib/supabase/activity-logger";
@@ -8,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SpecularActionButton } from "@/components/ui/specular-action-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -28,6 +30,8 @@ interface FormEdicion {
   email: string;
   direccion: string;
   limite_credito: string;
+  /** Mes de cumpleanos (plan especial). Vacio = sin dato. */
+  mes_cumple: string;
 }
 
 function desdeCliente(c: Cliente): FormEdicion {
@@ -37,6 +41,7 @@ function desdeCliente(c: Cliente): FormEdicion {
     email: c.email ?? "",
     direccion: c.direccion ?? "",
     limite_credito: String(Number(c.limite_credito ?? 0)),
+    mes_cumple: (c as Cliente & { mes_cumple?: number | null }).mes_cumple?.toString() ?? "",
   };
 }
 
@@ -69,12 +74,14 @@ function Formulario({
   const t = useTranslations();
   const { modulos } = useModulos();
   const [form, setForm] = useState<FormEdicion>(() => desdeCliente(cliente));
+  const [entreno, setEntreno] = useState<boolean>(() => !!(cliente as Cliente & { es_entreno?: boolean | null }).es_entreno);
   const [saving, setSaving] = useState(false);
   // El limite de credito solo tiene sentido con fiado encendido, o si este
   // cliente ya tiene uno (no se esconde un dato que existe).
   const verLimite = modulos.permite_credito_fiado || Number(cliente.limite_credito) > 0;
 
   const cambiar = (campo: keyof FormEdicion, valor: string) => setForm((prev) => ({ ...prev, [campo]: valor }));
+  const { planEspecial } = usePlan();
 
   const guardar = async () => {
     const nombre = form.nombre.trim();
@@ -101,6 +108,10 @@ function Formulario({
         email: email || null,
         direccion: form.direccion.trim() || null,
         limite_credito: Math.round(limite * 100) / 100,
+        ...(planEspecial === "armada"
+          ? { mes_cumple: form.mes_cumple ? Math.min(12, Math.max(1, Math.trunc(Number(form.mes_cumple)))) : null }
+          : {}),
+        ...(planEspecial === "armada" ? { es_entreno: entreno } : {}),
       });
       void logActivity({
         action: "UPDATE",
@@ -131,6 +142,29 @@ function Formulario({
             <Label htmlFor="ec-nombre">{t("customers.form.name")}</Label>
             <Input id="ec-nombre" value={form.nombre} onChange={(e) => cambiar("nombre", e.target.value)} />
           </div>
+          {planEspecial === "armada" && (
+            <div className="space-y-1.5">
+              <Label htmlFor="ec-cumple">{t("customers.form.birthMonth")}</Label>
+              <Input
+                id="ec-cumple"
+                type="number"
+                min={1}
+                max={12}
+                value={form.mes_cumple}
+                onChange={(e) => cambiar("mes_cumple", e.target.value)}
+                placeholder="1-12"
+              />
+            </div>
+          )}
+          {planEspecial === "armada" && (
+            <label className="flex cursor-pointer select-none items-start gap-2 text-sm">
+              <Checkbox className="mt-0.5" checked={entreno} onCheckedChange={(v) => setEntreno(v === true)} />
+              <span>
+                {t("customers.form.training")}
+                <span className="block text-xs text-muted-foreground">{t("customers.form.trainingHint")}</span>
+              </span>
+            </label>
+          )}
           <div className="space-y-1.5">
             <Label htmlFor="ec-tel">{t("customers.form.phone")}</Label>
             <Input

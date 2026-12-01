@@ -60,6 +60,12 @@ export interface CompleteSaleParams {
   tarjetaLealtadId?: string | null;
   /** Canjear el premio en esta venta. Lo calcula y lo valida el servidor. */
   canjearPremio?: boolean;
+  /** Plan especial (migracion 153): nivel, cashback y canje de puntos con `complete_sale_dinamicas`. */
+  dinamicas?: boolean;
+  canjearPuntos?: number;
+  /** Plan Armada, parte B: tarjeta prestada (amigo) y cupon de regreso. */
+  prestada?: boolean;
+  usarCupon?: boolean;
 }
 
 export function calculateSaleTotals(items: SaleItem[], includeIva = true): SaleTotals {
@@ -98,14 +104,31 @@ export async function completeSale(params: CompleteSaleParams) {
     listaPrecioId,
     tarjetaLealtadId,
     canjearPremio,
+    dinamicas,
+    canjearPuntos,
+    prestada,
+    usarCupon,
   } = params;
 
   // Con tarjeta de lealtad: misma venta + sello o canje. Los argumentos son los
   // de `complete_sale` mas los dos de la tarjeta.
-  const rpc = tarjetaLealtadId ? "complete_sale_lealtad" : "complete_sale";
-  const extra = tarjetaLealtadId
-    ? { p_tarjeta_id: tarjetaLealtadId, p_canjear: Boolean(canjearPremio) }
-    : {};
+  const conDinamicas = Boolean(tarjetaLealtadId && dinamicas);
+  const rpc = conDinamicas
+    ? "complete_sale_dinamicas"
+    : tarjetaLealtadId
+      ? "complete_sale_lealtad"
+      : "complete_sale";
+  const extra = conDinamicas
+    ? {
+        p_tarjeta_id: tarjetaLealtadId,
+        p_canjear: Boolean(canjearPremio),
+        p_canjear_puntos: Math.max(0, Math.floor(canjearPuntos ?? 0)),
+        p_prestada: Boolean(prestada),
+        p_usar_cupon: Boolean(usarCupon),
+      }
+    : tarjetaLealtadId
+      ? { p_tarjeta_id: tarjetaLealtadId, p_canjear: Boolean(canjearPremio) }
+      : {};
 
   const llamar = () => supabase.rpc(rpc, {
     p_tenant_id: tenantId,

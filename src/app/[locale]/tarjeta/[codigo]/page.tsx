@@ -1,3 +1,4 @@
+import { Montserrat } from "next/font/google";
 import type { Metadata } from "next";
 import { setRequestLocale } from "next-intl/server";
 import { CreditCard, Smartphone } from "lucide-react";
@@ -33,6 +34,9 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
+// Tipografia de la tarjeta Armada (migracion 154): solo se usa cuando el tema es 'armada'.
+const montserrat = Montserrat({ subsets: ["latin"], weight: ["600", "700", "800", "900"], display: "swap" });
+
 export default async function TarjetaPage({ params }: Props) {
   const { locale, codigo } = await params;
   setRequestLocale(locale);
@@ -55,13 +59,20 @@ export default async function TarjetaPage({ params }: Props) {
 
   const svg = await qrSvg(urlTarjeta(tarjeta.codigo, locale));
   // Con fondo libre, lo de alrededor sigue al fondo de la tarjeta, no a la paleta.
-  const colores = paletaDeTarjeta(tarjeta.paleta, tarjeta.color_acento, tarjeta.color_fondo);
+  // Tema Armada (migracion 154): negro, panel #0e0b16 y morado. Lo decide la base por el plan especial.
+  const armada = tarjeta.tema === "armada";
+  const colores = armada
+    ? paletaDeTarjeta("oscura", "#7C3AED", "#0E0B16")
+    : paletaDeTarjeta(tarjeta.paleta, tarjeta.color_acento, tarjeta.color_fondo);
   const oscura = colores.oscuro;
+  const colorAcento = armada ? "#7C3AED" : tarjeta.color_acento;
+  const colorFondo = armada ? "#0E0B16" : tarjeta.color_fondo;
 
   return (
     <main
+      style={armada ? { backgroundColor: "#050507" } : undefined}
       className={`flex min-h-dvh flex-col items-center gap-6 px-4 py-8 ${
-        oscura ? "bg-slate-950 text-slate-100" : "bg-slate-100 text-slate-900"
+        armada ? `${montserrat.className} text-slate-100` : oscura ? "bg-slate-950 text-slate-100" : "bg-slate-100 text-slate-900"
       }`}
     >
       <TarjetaViva
@@ -78,9 +89,9 @@ export default async function TarjetaPage({ params }: Props) {
             logoUrl: tarjeta.logo_url,
             programa: tarjeta.programa,
             paleta: tarjeta.paleta,
-            colorAcento: tarjeta.color_acento,
+            colorAcento,
             iconoSello: tarjeta.icono_sello,
-            colorFondo: tarjeta.color_fondo,
+            colorFondo,
             sellos: tarjeta.sellos,
             sellosMeta: tarjeta.sellos_meta,
             premio: tarjeta.premio_descripcion,
@@ -91,6 +102,28 @@ export default async function TarjetaPage({ params }: Props) {
           }}
         />
       </TarjetaViva>
+
+      {tarjeta.dinamicas && (
+        <section className="w-full max-w-sm space-y-2 rounded-2xl border border-purple-500/30 bg-[#0E0B16] p-4 text-sm text-slate-100">
+          <p className="font-semibold">
+            {tarjeta.dinamicas.nombre_puntos}: {tarjeta.dinamicas.puntos} pts (${tarjeta.dinamicas.puntos})
+          </p>
+          {tarjeta.dinamicas.nivel ? (
+            <p className="text-slate-300">
+              Nivel {tarjeta.dinamicas.nivel.nombre} · {tarjeta.dinamicas.nivel.descuento_pct} % OFF
+            </p>
+          ) : null}
+          {tarjeta.dinamicas.regla_vip ? (
+            <p className="text-purple-300">⭐ {tarjeta.dinamicas.regla_vip}</p>
+          ) : null}
+          {tarjeta.dinamicas.promo_texto ? (
+            <p className="text-amber-300">Promo: {tarjeta.dinamicas.promo_texto}</p>
+          ) : null}
+          {tarjeta.dinamicas.cumple_disponible ? (
+            <p className="text-pink-300">🎂 Tienes un regalo de cumpleaños: pídelo en caja.</p>
+          ) : null}
+        </section>
+      )}
 
       {/* Google Wallet: solo con las credenciales de SYMVORA configuradas. El
           boton se oculta solo en iPhone/iPad (no hay Google Wallet en iOS). */}

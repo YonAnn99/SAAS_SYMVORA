@@ -12,7 +12,7 @@ import type { EstadoTarjeta, IconoSello, ProgramaLealtad, TarjetaLealtad, TipoPr
  */
 
 export interface TarjetaConCliente extends TarjetaLealtad {
-  cliente: { nombre: string; email: string | null; telefono: string | null } | null;
+  cliente: { nombre: string; email: string | null; telefono: string | null; es_entreno?: boolean | null } | null;
 }
 
 export interface ProgramaInput {
@@ -82,7 +82,7 @@ export async function fetchTarjetas(tenantId: string): Promise<TarjetaConCliente
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase
     .from("tarjetas_lealtad")
-    .select("*, cliente:clientes(nombre, email, telefono)")
+    .select("*, cliente:clientes(nombre, email, telefono, es_entreno)")
     .eq("tenant_id", tenantId)
     .order("ultima_visita", { ascending: false, nullsFirst: false })
     .order("creado_en", { ascending: false });
@@ -166,11 +166,61 @@ export async function tarjetaPorCodigo(codigo: string): Promise<TarjetaConClient
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase
     .from("tarjetas_lealtad")
-    .select("*, cliente:clientes(nombre, email, telefono)")
+    .select("*, cliente:clientes(nombre, email, telefono, es_entreno)")
     .eq("codigo", codigo)
     .maybeSingle();
   if (error) throw error;
   return (data as TarjetaConCliente | null) ?? null;
+}
+
+/**
+ * Estado de las dinámicas (nivel, gasto, puntos, VIP) de una tarjeta. Solo aplica al plan especial
+ * (migración 153); en otro negocio la base responde `dinamicas: false` y el POS no lo usa.
+ */
+export interface EstadoDinamicas {
+  dinamicas: boolean;
+  nivel: { nombre: string; descuento_pct: number; gasto_minimo: number } | null;
+  siguiente_nivel: { nombre: string; gasto_minimo: number } | null;
+  gasto_historico: number;
+  puntos: number;
+  nombre_puntos: string;
+  cashback_activo: boolean;
+  cashback_pct: number;
+  puntos_por_peso: number;
+  niveles_activos: boolean;
+  mostrar_gasto_en_pase: boolean;
+  regla_vip: string | null;
+  permite_niveles: boolean;
+  permite_cashback: boolean;
+  descuento_de_nivel_aplicable: boolean;
+  /** Promo relampago vigente hoy (solo se muestra; el cajero la aplica). */
+  promo_texto: string | null;
+  cumple_texto: string | null;
+  cumple_disponible: boolean;
+  /** Parte B (migracion 156). */
+  compartida_activa: boolean;
+  permite_compartida: boolean;
+  compartida_bono_pts: number;
+  cupon_disponible: boolean;
+  reactivacion_pct: number;
+  reactivacion_dias: number;
+  reactivacion_texto: string | null;
+  inactiva: boolean;
+}
+
+/** Entrega el regalo de cumpleanos de la tarjeta (una vez al ano). Devuelve el estado nuevo. */
+export async function entregarCumpleLealtad(tarjetaId: string): Promise<EstadoDinamicas> {
+  const supabase = createSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("entregar_cumple_lealtad", { p_tarjeta_id: tarjetaId });
+  if (error) throw error;
+  return data as EstadoDinamicas;
+}
+
+export async function estadoDinamicas(tarjetaId: string): Promise<EstadoDinamicas | null> {
+  const supabase = createSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("estado_dinamicas_tarjeta", { p_tarjeta_id: tarjetaId });
+  if (error) throw error;
+  return (data as EstadoDinamicas | null) ?? null;
 }
 
 /** Tarjeta de un cliente (POS, al elegirlo en el selector). */
@@ -178,7 +228,7 @@ export async function tarjetaDeCliente(clienteId: string): Promise<TarjetaConCli
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase
     .from("tarjetas_lealtad")
-    .select("*, cliente:clientes(nombre, email, telefono)")
+    .select("*, cliente:clientes(nombre, email, telefono, es_entreno)")
     .eq("cliente_id", clienteId)
     .maybeSingle();
   if (error) throw error;

@@ -121,9 +121,11 @@ export async function GET(request: Request) {
   const { data, error } = await supabase
     .from("subscriptions")
     .select(
-      "id, tenant_id, status, trial_end, trial_aviso_previo_en, trial_aviso_fin_en"
+      "id, tenant_id, status, trial_end, trial_aviso_previo_en, trial_aviso_fin_en, tenants!inner(plan_especial)"
     )
     .eq("status", "trial")
+    // El plan especial (Armada, migracion 150) paga en efectivo: no se le manda el aviso de fin de prueba con tarjeta.
+    .is("tenants.plan_especial", null)
     .gte("trial_end", desde)
     .lte("trial_end", hasta)
     .order("trial_end")

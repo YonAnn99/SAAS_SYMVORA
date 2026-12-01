@@ -6,6 +6,8 @@ import { toast } from "sonner";
 import { logActivity } from "@/lib/supabase/activity-logger";
 import { Button } from "@/components/ui/button";
 import { SpecularActionButton } from "@/components/ui/specular-action-button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { usePlan } from "@/hooks/use-plan";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -39,6 +41,7 @@ export function NewCustomerDialog({
   const t = useTranslations();
   const [form, setForm] = useState<NewCustomerForm>(EMPTY_NEW_CUSTOMER);
   const [saving, setSaving] = useState(false);
+  const { planEspecial } = usePlan();
 
   const handleCreate = async () => {
     if (!tenantId) return;
@@ -111,6 +114,19 @@ export function NewCustomerDialog({
               placeholder={t("customers.form.emailPlaceholder")}
             />
           </div>
+          {planEspecial === "armada" && (
+            <label className="flex cursor-pointer select-none items-start gap-2 text-sm">
+              <Checkbox
+                className="mt-0.5"
+                checked={form.es_entreno}
+                onCheckedChange={(v) => setForm({ ...form, es_entreno: v === true })}
+              />
+              <span>
+                {t("customers.form.training")}
+                <span className="block text-xs text-muted-foreground">{t("customers.form.trainingHint")}</span>
+              </span>
+            </label>
+          )}
         </div>
         <DialogFooter>
           <Button

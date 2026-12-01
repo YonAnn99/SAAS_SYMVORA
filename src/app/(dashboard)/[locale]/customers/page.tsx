@@ -274,6 +274,9 @@ export default function CustomersPage() {
                           <TableRow key={c.id}>
                             <TableCell className="font-medium text-sm">
                               {c.nombre}
+                              {(c as { es_entreno?: boolean | null }).es_entreno && (
+                                <span className="ml-2 rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-semibold">{t("customers.form.trainingBadge")}</span>
+                              )}
                               {tarjeta && lealtad.programa && (
                                 <span className="ml-2 font-mono text-[11px] text-muted-foreground">
                                   {tarjeta.sellos}/{lealtad.programa.sellos_meta}

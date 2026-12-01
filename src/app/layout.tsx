@@ -7,6 +7,7 @@ import { CapturaInstalacion } from "@/features/instalar-app/captura-instalacion"
 import { JsonLd } from "@/components/marketing/json-ld";
 import { getSiteUrl } from "@/lib/site";
 import { scriptSplash } from "@/components/marketing/splash-script";
+import { scriptTemaGuardado } from "@/lib/tema-plan";
 import { organizationSchema, websiteSchema } from "@/lib/seo/structured-data";
 import "./globals.css";
 import "sonner/dist/styles.css";
@@ -152,6 +153,8 @@ export default function RootLayout({
       <body
         className={`${outfitSans.variable} ${geistMono.variable} min-h-screen font-sans antialiased`}
       >
+        {/* Tema Armada recordado (lib/tema-plan.ts): va ANTES del contenido para pintarlo sin parpadeo. */}
+        <script dangerouslySetInnerHTML={{ __html: scriptTemaGuardado() }} />
         {/* Noise overlay - fixed, pointer-events-none */}
         <div className="noise-overlay" aria-hidden="true" />
         <Providers>
