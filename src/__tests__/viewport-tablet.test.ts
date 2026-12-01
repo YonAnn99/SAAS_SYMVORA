@@ -14,13 +14,12 @@ describe("viewportDeseado", () => {
     expect(viewportDeseado(tablet())).toBe("escritorio");
   });
 
-  it("la misma tablet en vertical → normal", () => {
-    expect(viewportDeseado(tablet({ horizontal: false }))).toBe("normal");
+  it("la misma tablet en vertical también → escritorio", () => {
+    expect(viewportDeseado(tablet({ horizontal: false }))).toBe("escritorio");
   });
 
-  it("tablet que ya mide 1024 px o más → normal (no hace falta escalar)", () => {
-    expect(viewportDeseado(tablet({ ladoLargo: 1024, ladoCorto: 768 }))).toBe("normal");
-    expect(viewportDeseado(tablet({ ladoLargo: 1280, ladoCorto: 800 }))).toBe("normal");
+  it("tablet cuyo lado corto ya mide 1024 px o más → normal (no hace falta escalar)", () => {
+    expect(viewportDeseado(tablet({ ladoCorto: 1024, ladoLargo: 1366 }))).toBe("normal");
   });
 
   it("celular en horizontal (lado corto < 600) → normal", () => {
@@ -32,7 +31,7 @@ describe("viewportDeseado", () => {
   });
 
   it("iOS y Android dan lo mismo con las mismas medidas", () => {
-    expect(viewportDeseado(tablet({ ladoCorto: 820, ladoLargo: 1180 }))).toBe("normal");
+    expect(viewportDeseado(tablet({ ladoCorto: 820, ladoLargo: 1180 }))).toBe("escritorio");
     expect(viewportDeseado(tablet({ ladoCorto: 768, ladoLargo: 1000 }))).toBe("escritorio");
   });
 });
@@ -71,9 +70,9 @@ describe("aplicarViewport", () => {
     expect(meta.attrs["data-original"]).toBe("width=device-width, initial-scale=1");
   });
 
-  it("al girar a vertical vuelve al viewport original", () => {
-    const meta = aplicarCon({ ancho: 960, alto: 600, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
-    expect(meta.attrs.content).toBe("width=device-width, initial-scale=1");
+  it("en vertical también recibe width=1024", () => {
+    const meta = aplicarCon({ ancho: 600, alto: 960, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
+    expect(meta.attrs.content).toBe("width=1024, initial-scale=1, maximum-scale=5");
   });
 
   it("un celular en horizontal no se toca", () => {

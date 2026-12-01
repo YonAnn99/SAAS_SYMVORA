@@ -23,12 +23,13 @@ export interface EntradaViewport {
 }
 
 /**
- * Escritorio solo si es una tablet (táctil, lado corto ≥ 600 px) en horizontal y el lado largo no llega al
- * ancho de escritorio. Un celular en horizontal mide ≤ ~430 px de lado corto: nunca entra. Una tablet que ya
- * llega a 1024 px (iPad, tablets grandes) tampoco, porque no hace falta escalar.
+ * Escritorio para cualquier tablet (táctil, lado corto ≥ 600 px) en CUALQUIER orientación, mientras su lado
+ * corto quede por debajo del ancho de escritorio: en vertical también se escala a 1024 px, igual que en
+ * horizontal. Un celular mide ≤ ~430 px de lado corto: nunca entra. Una tablet cuyo lado corto ya llega a
+ * 1024 px no necesita escalar.
  */
 export function viewportDeseado(e: EntradaViewport, ancho = 1024, ladoMinimo = 600): ModoViewport {
-  if (e.tactil && e.horizontal && e.ladoCorto >= ladoMinimo && e.ladoLargo < ancho) {
+  if (e.tactil && e.ladoCorto >= ladoMinimo && e.ladoCorto < ancho) {
     return "escritorio";
   }
   return "normal";

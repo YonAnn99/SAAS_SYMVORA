@@ -59,7 +59,7 @@ export function AppFrame({
   return (
     <div className="h-[100dvh] bg-black p-2 sm:p-3 md:p-4 lg:p-5 flex flex-col font-sans relative overflow-hidden">
       
-      <div className="md:hidden">
+      <div className="lg:hidden">
         <BubbleMenu
           items={[
             { label: "Iniciar sesión", href: "/login", rotation: -8 },
@@ -105,7 +105,7 @@ export function AppFrame({
         
         {/* `data-splash-*`: destinos del vuelo del logo del splash de la landing
             (components/marketing/splash-entrada.tsx). Si cambia el header, revisar el vuelo. */}
-        <header data-splash-cabecera className="absolute top-0 left-1/2 -translate-x-1/2 w-[95%] sm:w-[90%] max-w-4xl bg-zinc-950 text-white rounded-b-[24px] sm:rounded-b-[32px] px-6 py-4 z-50 items-center justify-between shadow-sm h-[88px] hidden md:flex">
+        <header data-splash-cabecera className="absolute top-0 left-1/2 -translate-x-1/2 w-[95%] sm:w-[90%] max-w-4xl bg-zinc-950 text-white rounded-b-[24px] sm:rounded-b-[32px] px-6 py-4 z-50 items-center justify-between shadow-sm h-[88px] hidden lg:flex">
           
           <svg className="absolute -top-[1px] -left-6 w-6 h-[26px] text-zinc-950" viewBox="0 0 24 24" fill="currentColor">
             <path d="M24 24V0H0C13.2548 0 24 10.7452 24 24Z" />
@@ -155,7 +155,7 @@ export function AppFrame({
         <main
           ref={scrollContainerRef}
           data-audio-scroll-root=""
-          className="flex-1 overflow-y-auto overflow-x-hidden pt-20 md:pt-28 pb-0 scrollbar-hide relative scroll-smooth"
+          className="flex-1 overflow-y-auto overflow-x-hidden pt-20 lg:pt-28 pb-0 scrollbar-hide relative scroll-smooth"
         >
           {children}
         </main>
