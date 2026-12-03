@@ -808,16 +808,48 @@ export async function POST(request: Request) {
       }
 
       case "order.paid": {
-        const customerId = data.customer?.id;
-        if (!customerId) break;
+        // Las órdenes de pago único (efectivo, SPEI, Aplazo) traen el cliente en
+        // `customer_info`; `data.customer` solo existe en cobros de suscripción. Antes
+        // solo se leía `data.customer`, así que un pago por SPEI salía sin registrar.
+        const customerId =
+          data.customer_info?.customer_id ?? data.customer?.id ?? null;
+        const columnasSub =
+          "id, tenant_id, last_payment_at, billing_period, promo_cobros_restantes, promo_plan, conekta_subscription_id, promo_codigo_campana, nivel, nivel_pendiente";
 
-        const { data: subData } = await supabase
-          .from("subscriptions")
-          .select(
-            "id, tenant_id, last_payment_at, billing_period, promo_cobros_restantes, promo_plan, conekta_subscription_id, promo_codigo_campana, nivel, nivel_pendiente"
-          )
-          .eq("conekta_customer_id", customerId)
-          .single();
+        let subData: Record<string, any> | null = null;
+        if (customerId) {
+          const { data: porCliente } = await supabase
+            .from("subscriptions")
+            .select(columnasSub)
+            .eq("conekta_customer_id", customerId)
+            .maybeSingle();
+          subData = porCliente;
+        }
+        // Respaldo: create-checkout inserta la fila de pago con este conekta_order_id;
+        // de ahí sale la suscripción aunque la orden no traiga cliente.
+        if (!subData) {
+          const { data: pagoPendiente } = await supabase
+            .from("payment_history")
+            .select("subscription_id")
+            .eq("conekta_order_id", data.id)
+            .maybeSingle();
+          if (pagoPendiente?.subscription_id) {
+            const { data: porPago } = await supabase
+              .from("subscriptions")
+              .select(columnasSub)
+              .eq("id", pagoPendiente.subscription_id)
+              .maybeSingle();
+            subData = porPago;
+          }
+        }
+        if (!subData) {
+          // No se pudo identificar a quién pertenece el cobro: queda en el log para revisarlo.
+          console.error("[conekta-webhook] order.paid sin suscripción", {
+            orden: data.id,
+            clienteConekta: customerId,
+          });
+          break;
+        }
 
         if (subData) {
           // Al enum de la base: con tarjeta Conekta manda "credit"/"debit", y un
