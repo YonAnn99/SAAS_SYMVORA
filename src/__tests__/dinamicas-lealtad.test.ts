@@ -101,6 +101,57 @@ describe("calcularDescuentos", () => {
     expect(r.canjePuntos).toBe(0);
   });
 
+  it("con 1 punto = $1 (por defecto) canjeMonto y canjePuntos coinciden", () => {
+    const r = calcularDescuentos({ ...base, puntosACanjear: 120 });
+    expect(r.canjeMonto).toBe(120);
+    expect(r.canjePuntos).toBe(120);
+    expect(r.totalAPagar).toBe(880);
+  });
+
+  describe("conversión al canjear (migración 158): 50 puntos = $1", () => {
+    const config50: ConfigDinamicas = { ...CONFIG, puntos_para_un_peso: 50 };
+
+    it("500 puntos descuentan $10 y se gastan los 500", () => {
+      const r = calcularDescuentos({ ...base, config: config50, puntosDisponibles: 500, puntosACanjear: 500 });
+      expect(r.canjeMonto).toBe(10);
+      expect(r.canjePuntos).toBe(500);
+      expect(r.totalAPagar).toBe(990);
+    });
+
+    it("75 puntos dan $1 y solo se descuentan 50 (los 25 sobrantes se quedan)", () => {
+      const r = calcularDescuentos({ ...base, config: config50, puntosDisponibles: 75, puntosACanjear: 75 });
+      expect(r.canjeMonto).toBe(1);
+      expect(r.canjePuntos).toBe(50);
+      expect(r.totalAPagar).toBe(999);
+    });
+
+    it("menos de 50 puntos no descuentan nada", () => {
+      const r = calcularDescuentos({ ...base, config: config50, puntosDisponibles: 49, puntosACanjear: 49 });
+      expect(r.canjeMonto).toBe(0);
+      expect(r.canjePuntos).toBe(0);
+      expect(r.totalAPagar).toBe(1000);
+    });
+
+    it("se topa con lo que falta por pagar y descuenta solo los puntos de esos pesos", () => {
+      const r = calcularDescuentos({
+        ...base,
+        config: config50,
+        subtotal: 100,
+        nivel: NIVELES[0], // 5 % => 5; quedan 95
+        puntosDisponibles: 100000,
+        puntosACanjear: 100000,
+      });
+      expect(r.canjeMonto).toBe(95);
+      expect(r.canjePuntos).toBe(4750);
+      expect(r.totalAPagar).toBe(0);
+    });
+
+    it("no canjea más puntos de los que tiene", () => {
+      const r = calcularDescuentos({ ...base, config: config50, puntosDisponibles: 120, puntosACanjear: 500 });
+      expect(r.canjeMonto).toBe(2);
+      expect(r.canjePuntos).toBe(100);
+    });
+  });
   it("el total nunca es negativo", () => {
     const r = calcularDescuentos({ ...base, subtotal: 50, descuentoManual: 80, puntosACanjear: 10 });
     expect(r.totalAPagar).toBe(0);

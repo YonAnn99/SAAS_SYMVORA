@@ -18,6 +18,8 @@ export interface ConfigDinamicas {
   cashback_activo: boolean;
   cashback_pct: number;
   puntos_por_peso: number;
+  /** Puntos que valen $1 al CANJEAR (migración 158). Ausente = 1, como antes. */
+  puntos_para_un_peso?: number;
 }
 
 export interface TarjetaDinamicas {
@@ -45,8 +47,10 @@ export function puntosGanados(totalPagado: number, config: ConfigDinamicas): num
 export interface DesglosePago {
   /** Descuento de nivel en pesos (0 si no aplica). */
   nivelMonto: number;
-  /** Puntos que se canjean como pesos de descuento (entero). */
+  /** Puntos que se descuentan de la tarjeta al canjear (siempre múltiplo de `puntos_para_un_peso`). */
   canjePuntos: number;
+  /** Pesos de descuento que dan esos puntos (entero). */
+  canjeMonto: number;
   /** Total a cobrar después de nivel y puntos, nunca negativo. */
   totalAPagar: number;
 }
@@ -73,14 +77,17 @@ export function calcularDescuentos(args: {
     nivelMonto = Math.round(((baseNivel * nivel.descuento_pct) / 100) * 100) / 100;
   }
 
-  let canjePuntos = 0;
+  // ESPEJO de la migración 158: pesos = min(floor(puntos / N), floor(restante)); se descuentan pesos × N puntos.
+  const n = Math.max(1, Math.floor(config.puntos_para_un_peso ?? 1));
+  let canjeMonto = 0;
   if (puntosACanjear > 0 && config.cashback_activo && tarjeta.permite_cashback) {
     const restante = Math.max(baseNivel - nivelMonto, 0);
-    canjePuntos = Math.min(Math.min(puntosACanjear, puntosDisponibles), Math.floor(restante));
+    canjeMonto = Math.min(Math.floor(Math.min(puntosACanjear, puntosDisponibles) / n), Math.floor(restante));
   }
+  const canjePuntos = canjeMonto * n;
 
-  const totalAPagar = Math.max(baseNivel - nivelMonto - canjePuntos, 0);
-  return { nivelMonto, canjePuntos, totalAPagar };
+  const totalAPagar = Math.max(baseNivel - nivelMonto - canjeMonto, 0);
+  return { nivelMonto, canjePuntos, canjeMonto, totalAPagar };
 }
 
 /**

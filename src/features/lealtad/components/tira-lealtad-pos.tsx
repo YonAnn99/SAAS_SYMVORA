@@ -164,7 +164,7 @@ export function TiraLealtadPos({
               {t("dinamicas.puntos", {
                 nombre: dinamicas.nombre_puntos,
                 puntos: dinamicas.puntos,
-                pesos: formatear(dinamicas.puntos),
+                pesos: formatear(Math.floor(dinamicas.puntos / Math.max(1, dinamicas.puntos_para_un_peso ?? 1))),
               })}
             </p>
             {dinamicas.puntos > 0 && onCanjearPuntos ? (

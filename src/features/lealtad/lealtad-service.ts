@@ -187,6 +187,8 @@ export interface EstadoDinamicas {
   cashback_activo: boolean;
   cashback_pct: number;
   puntos_por_peso: number;
+  /** Puntos que valen $1 al canjear (migración 158). Una pestaña con el código viejo no lo trae: tratar como 1. */
+  puntos_para_un_peso?: number;
   niveles_activos: boolean;
   mostrar_gasto_en_pase: boolean;
   regla_vip: string | null;

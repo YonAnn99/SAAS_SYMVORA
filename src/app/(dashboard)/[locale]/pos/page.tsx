@@ -373,6 +373,7 @@ export default function POSPage() {
         cashback_activo: d.cashback_activo,
         cashback_pct: d.cashback_pct,
         puntos_por_peso: d.puntos_por_peso,
+        puntos_para_un_peso: d.puntos_para_un_peso,
       },
       puntosDisponibles: d.puntos,
       // Con tarjeta compartida o cupon no se canjean puntos.
@@ -381,7 +382,7 @@ export default function POSPage() {
     const cupon = lealtad.usarCupon
       ? Math.round((Math.max(base.subtotal - base.descuento, 0) * d.reactivacion_pct) / 100 * 100) / 100
       : 0;
-    return { ...r, cupon, aplicado: Math.round((r.nivelMonto + r.canjePuntos + cupon) * 100) / 100 };
+    return { ...r, cupon, aplicado: Math.round((r.nivelMonto + r.canjeMonto + cupon) * 100) / 100 };
   })();
   const aplicadoDinamicas = dinamicaCobro?.aplicado ?? 0;
   const itemsCobroFinal =

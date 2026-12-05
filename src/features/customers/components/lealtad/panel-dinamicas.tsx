@@ -27,6 +27,7 @@ interface Config {
   cashback_activo: boolean;
   cashback_pct: number;
   puntos_por_peso: number;
+  puntos_para_un_peso: number;
   puntos_bienvenida: number;
   nombre_puntos: string;
   mostrar_gasto_en_pase: boolean;
@@ -47,6 +48,7 @@ const CONFIG_INICIAL: Config = {
   cashback_activo: false,
   cashback_pct: 5,
   puntos_por_peso: 1,
+  puntos_para_un_peso: 1,
   puntos_bienvenida: 50,
   nombre_puntos: "Puntos",
   mostrar_gasto_en_pase: true,
@@ -77,7 +79,7 @@ export function PanelDinamicas({ tenantId, puedeConfigurar }: { tenantId: string
     Promise.all([
       supabase
         .from("config_dinamicas_lealtad")
-        .select("niveles_activos, cashback_activo, cashback_pct, puntos_por_peso, puntos_bienvenida, nombre_puntos, mostrar_gasto_en_pase, promo_activa, promo_texto, promo_inicio, promo_fin, cumple_activo, cumple_texto, compartida_activa, compartida_bono_pts, reactivacion_dias, reactivacion_pct")
+        .select("niveles_activos, cashback_activo, cashback_pct, puntos_por_peso, puntos_para_un_peso, puntos_bienvenida, nombre_puntos, mostrar_gasto_en_pase, promo_activa, promo_texto, promo_inicio, promo_fin, cumple_activo, cumple_texto, compartida_activa, compartida_bono_pts, reactivacion_dias, reactivacion_pct")
         .eq("tenant_id", tenantId)
         .maybeSingle(),
       supabase
@@ -95,6 +97,7 @@ export function PanelDinamicas({ tenantId, puedeConfigurar }: { tenantId: string
             ...(c as Partial<Config>),
             cashback_pct: Number(c.cashback_pct),
             puntos_por_peso: Number(c.puntos_por_peso),
+            puntos_para_un_peso: Number(c.puntos_para_un_peso ?? 1),
             puntos_bienvenida: Number(c.puntos_bienvenida),
             promo_texto: (c.promo_texto as string | null) ?? "",
             promo_inicio: (c.promo_inicio as string | null) ?? "",
@@ -239,8 +242,12 @@ export function PanelDinamicas({ tenantId, puedeConfigurar }: { tenantId: string
             <Label className="text-xs">{t("nombrePuntos")}</Label>
             <Input value={config.nombre_puntos} maxLength={40} disabled={!puedeConfigurar} onChange={(e) => setConfig({ ...config, nombre_puntos: e.target.value })} />
           </div>
+          <div>
+            <Label className="text-xs">{t("puntosParaUnPeso")}</Label>
+            <Input type="number" min={1} max={1000} step={1} value={config.puntos_para_un_peso} disabled={!puedeConfigurar} onChange={(e) => setConfig({ ...config, puntos_para_un_peso: Math.min(1000, Math.max(1, Math.floor(Number(e.target.value) || 1))) })} />
+          </div>
         </div>
-        <p className="text-xs text-muted-foreground">{t("ayudaCashback")}</p>
+        <p className="text-xs text-muted-foreground">{t("ayudaCashback", { puntos: config.puntos_para_un_peso })}</p>
       </div>
       </div>
       <div className="grid gap-4 md:grid-cols-2">
