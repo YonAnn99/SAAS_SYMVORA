@@ -91,3 +91,95 @@ describe("etiquetaDescuento", () => {
     expect(etiquetaDescuento({ tipo: "monto", valor: 50 })).toBe("Descuento");
   });
 });
+
+import {
+  aplicarDescuentosDeRenglon,
+  errorDescuentoRenglon,
+  errorDescuentoTicketConRenglones,
+} from "@/features/pos/descuento-ticket";
+
+describe("descuento por renglon", () => {
+  it("convierte la intencion en pesos sobre el importe del renglon", () => {
+    const [a, b] = aplicarDescuentosDeRenglon([
+      { ...linea(500, 2), descuentoItem: { tipo: "porcentaje" as const, valor: 10 } },
+      { ...linea(300), descuentoItem: { tipo: "monto" as const, valor: 999 } },
+    ]);
+    expect(a.descuento).toBe(100);
+    expect(b.descuento).toBe(300); // no pasa del importe
+  });
+
+  it("la intencion sigue valiendo si cambia la cantidad", () => {
+    const base = { ...linea(100, 1), descuentoItem: { tipo: "porcentaje" as const, valor: 10 } };
+    expect(aplicarDescuentosDeRenglon([base])[0].descuento).toBe(10);
+    expect(aplicarDescuentosDeRenglon([{ ...base, cantidad: 3 }])[0].descuento).toBe(30);
+  });
+
+  it("sin intencion respeta el descuento ya horneado (corregir venta)", () => {
+    const l = { ...linea(100), descuento: 7 };
+    expect(aplicarDescuentosDeRenglon([l])[0].descuento).toBe(7);
+  });
+
+  it("el del ticket se reparte sobre lo que queda y se suma al propio", () => {
+    const items = aplicarDescuentosDeRenglon([
+      { ...linea(100), descuentoItem: { tipo: "monto" as const, valor: 50 } },
+      linea(50),
+    ]);
+    // base: 50 + 50 = 100; 10 % del ticket = 10 -> 5 y 5
+    const r = repartirDescuento(items, { tipo: "porcentaje", valor: 10 });
+    expect(r[0].descuento).toBe(55);
+    expect(r[1].descuento).toBe(5);
+    expect(r.reduce((s, l) => s + l.descuento, 0)).toBe(60);
+  });
+
+  it("el tope del cajero cuenta la suma de todos los descuentos", () => {
+    const items = [linea(100), linea(100)];
+    const ok = errorDescuentoRenglon({
+      items, indice: 0, propuesto: { tipo: "porcentaje", valor: 20 },
+      descuentoTicket: null, topePct: 10,
+    });
+    expect(ok).toBeNull(); // 20 de 200 = 10 %
+    const mal = errorDescuentoRenglon({
+      items, indice: 0, propuesto: { tipo: "monto", valor: 30 },
+      descuentoTicket: null, topePct: 10,
+    });
+    expect(mal).toEqual({ codigo: "tope", topePct: 10 });
+    const conTicket = errorDescuentoRenglon({
+      items, indice: 0, propuesto: { tipo: "monto", valor: 20 },
+      descuentoTicket: { tipo: "monto", valor: 5 }, topePct: 10,
+    });
+    expect(conTicket).toEqual({ codigo: "tope", topePct: 10 });
+    expect(
+      errorDescuentoRenglon({
+        items, indice: 0, propuesto: { tipo: "monto", valor: 150 },
+        descuentoTicket: null, topePct: null,
+      })
+    ).toEqual({ codigo: "mayor-que-subtotal" });
+  });
+
+  it("el descuento del ticket tambien respeta lo ya descontado por renglon", () => {
+    const items = aplicarDescuentosDeRenglon([
+      { ...linea(100), descuentoItem: { tipo: "monto" as const, valor: 8 } },
+      linea(100),
+    ]);
+    expect(
+      errorDescuentoTicketConRenglones({ items, propuesto: { tipo: "monto", valor: 15 }, topePct: 10 })
+    ).toEqual({ codigo: "tope", topePct: 10 });
+    expect(
+      errorDescuentoTicketConRenglones({ items, propuesto: { tipo: "monto", valor: 2 }, topePct: 10 })
+    ).toBeNull();
+  });
+});
+
+import { descuentoPropioDeRenglon } from "@/features/pos/descuento-ticket";
+
+describe("descuentoPropioDeRenglon", () => {
+  it("devuelve solo lo propio, sin la parte del ticket", () => {
+    const [item] = repartirDescuento(
+      aplicarDescuentosDeRenglon([{ ...linea(100), descuentoItem: { tipo: "monto" as const, valor: 10 } }]),
+      { tipo: "porcentaje", valor: 10 }
+    );
+    expect(item.descuento).toBe(19); // 10 propio + 9 del ticket
+    expect(descuentoPropioDeRenglon(item)).toBe(10);
+    expect(descuentoPropioDeRenglon(linea(100))).toBe(0);
+  });
+});

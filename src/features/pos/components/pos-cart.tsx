@@ -4,7 +4,7 @@ import { useMoneda } from "@/hooks/use-moneda";
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { FlaskConical, Minus, Plus, Trash2 } from "lucide-react";
+import { FlaskConical, Minus, Plus, Tag, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -17,6 +17,8 @@ import { Separator } from "@/components/ui/separator";
 import type { CartItem, SaleTotals } from "../types/pos.types";
 import { cartLineKey } from "@/features/pos/stores/cart";
 import { DescuentoTicketControl } from "./descuento-ticket-control";
+import { DescuentoRenglonDialog } from "./descuento-renglon-dialog";
+import { descuentoPropioDeRenglon } from "../descuento-ticket";
 import { esFraccionable, formatearCantidad, normalizarCantidad } from "@/lib/unidades";
 import {
   COLOR_ELIMINAR,
@@ -119,6 +121,10 @@ export function PosCart({
   // desliza a la izquierda para quitarla, el mismo gesto de Productos.
   const esEscritorio = useEsEscritorio();
   const { verPista, alAbrir } = usePistaDeslizar();
+  // Renglon al que se le esta poniendo descuento (dialogo compartido).
+  const [clavePorDescontar, setClavePorDescontar] = useState<string | null>(null);
+  const itemPorDescontar =
+    items.find((i) => cartLineKey(i.productId, i.varianteId) === clavePorDescontar) ?? null;
 
   return (
     // `overflow-visible` (la Card trae `overflow-hidden`): con overflow oculto
@@ -148,6 +154,8 @@ export function PosCart({
             {items.map((item) => {
               const clave = cartLineKey(item.productId, item.varianteId);
               const insumos = insumosDe?.(item) ?? null;
+              // Solo lo suyo: `item.descuento` ya trae tambien su parte del descuento del ticket.
+              const descuentoPropio = descuentoPropioDeRenglon(item);
               const fila = (
                 <>
                 <div className="flex-1 min-w-0">
@@ -162,6 +170,33 @@ export function PosCart({
                   <p className="text-xs text-muted-foreground font-mono">
                     {formatear(item.precioUnitario)} x {formatearCantidad(item.cantidad, item.unidad_medida)}
                   </p>
+                  <div className="mt-0.5 flex items-center gap-1 text-[11px]" onPointerDown={noArrastrar}>
+                    <button
+                      type="button"
+                      onClick={() => setClavePorDescontar(clave)}
+                      className={
+                        descuentoPropio > 0
+                          ? "flex items-center gap-1 text-destructive hover:underline"
+                          : "flex items-center gap-1 text-muted-foreground hover:text-foreground"
+                      }
+                    >
+                      <Tag className="h-3 w-3 shrink-0" aria-hidden="true" />
+                      {item.descuentoItem
+                        ? item.descuentoItem.tipo === "porcentaje"
+                          ? t("pos.lineDiscount.labelPct", { valor: Number(item.descuentoItem.valor.toFixed(2)) })
+                          : t("pos.lineDiscount.label")
+                        : t("pos.lineDiscount.add")}
+                    </button>
+                    {item.descuentoItem && (
+                      <button
+                        type="button"
+                        onClick={() => setClavePorDescontar(clave)}
+                        className="font-mono text-destructive"
+                      >
+                        -{formatear(descuentoPropio)}
+                      </button>
+                    )}
+                  </div>
                   {insumos && (
                     <button
                       type="button"
@@ -226,7 +261,7 @@ export function PosCart({
                   <FilaDeslizable
                     key={clave}
                     label={item.nombre}
-                    alto={insumos ? 84 : 68}
+                    alto={insumos ? 100 : 84}
                     onOpenChange={alAbrir}
                     acciones={[
                       {
@@ -272,7 +307,14 @@ export function PosCart({
             {/* Descuento manual a toda la compra (% o monto fijo). */}
             <DescuentoTicketControl
               subtotal={totals.subtotal}
-              monto={Math.round((totals.descuento - (premioLealtad?.monto ?? 0)) * 100) / 100}
+              monto={
+                Math.round(
+                  (totals.descuento -
+                    (premioLealtad?.monto ?? 0) -
+                    items.reduce((s, i) => s + descuentoPropioDeRenglon(i), 0)) *
+                    100
+                ) / 100
+              }
             />
             {premioLealtad && premioLealtad.monto > 0 && (
               <div className="flex justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400">
@@ -300,6 +342,13 @@ export function PosCart({
           </div>
         )}
       </CardContent>
+      <DescuentoRenglonDialog
+        item={itemPorDescontar}
+        open={itemPorDescontar !== null}
+        onOpenChange={(o) => {
+          if (!o) setClavePorDescontar(null);
+        }}
+      />
     </Card>
   );
 }

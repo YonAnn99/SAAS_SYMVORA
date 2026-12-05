@@ -1,5 +1,6 @@
 import type { InsumoLinea } from "@/features/inventory/insumos";
 import type { Cliente, Producto } from "@/lib/types/database";
+import type { DescuentoTicket } from "../descuento-ticket";
 
 export type { Cliente, Producto };
 
@@ -23,6 +24,12 @@ export interface CartItem {
   cantidad: number;
   precioUnitario: number;
   descuento: number;
+  /**
+   * Descuento manual de ESTE renglón como intención ("10 %" o "$30"), no horneado:
+   * si cambia la cantidad, el 10 % sigue siendo 10 %. `usePosCart` lo convierte en
+   * `descuento` (ver `aplicarDescuentosDeRenglon`). Sin él, `descuento` se respeta tal cual.
+   */
+  descuentoItem?: DescuentoTicket | null;
   unidad_medida: UnidadMedida;
   /**
    * Insumos de un SERVICIO ajustados para esta venta (migracion 117), en

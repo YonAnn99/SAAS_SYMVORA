@@ -40,6 +40,8 @@ interface CartStore {
   removeItem: (key: string) => void;
   updateQuantity: (key: string, cantidad: number) => void;
   updateDiscount: (key: string, descuento: number) => void;
+  /** Descuento manual de UN renglón como intención ("10 %" o "$30"); `null` lo quita. */
+  setDescuentoRenglon: (key: string, descuento: DescuentoTicket | null) => void;
   /** Insumos ajustados de un servicio (117); `null` vuelve a la receta. */
   updateInsumos: (key: string, insumos: CartItem["insumos"]) => void;
   setIncludeIva: (value: boolean) => void;
@@ -146,6 +148,17 @@ export const useCartStore = create<CartStore>()(
     set((state) => ({
       items: state.items.map((i) =>
         cartLineKey(i.productId, i.varianteId) === key ? { ...i, descuento } : i
+      ),
+    }));
+  },
+
+  setDescuentoRenglon: (key, descuento) => {
+    set((state) => ({
+      items: state.items.map((i) =>
+        cartLineKey(i.productId, i.varianteId) === key
+          ? // Al quitarlo, `descuento` vuelve a 0: `aplicarDescuentosDeRenglon` ya no lo recalcula.
+            { ...i, descuentoItem: descuento, descuento: descuento ? i.descuento : 0 }
+          : i
       ),
     }));
   },

@@ -23,16 +23,15 @@ import { cn } from "@/lib/utils";
 import { useCartStore } from "../stores/cart";
 import {
   TOPE_DESCUENTO_CAJERO_PCT,
-  errorDescuento,
+  errorDescuentoTicketConRenglones,
   type TipoDescuento,
 } from "../descuento-ticket";
 
 export function DescuentoTicketControl({
-  subtotal,
   monto,
 }: {
-  /** Subtotal antes del descuento y del IVA. */
-  subtotal: number;
+  /** Subtotal antes del descuento y del IVA (ya no se usa: el tope sale del carrito). */
+  subtotal?: number;
   /** Lo que se está descontando ahora, ya repartido. */
   monto: number;
 }) {
@@ -51,7 +50,11 @@ export function DescuentoTicketControl({
 
   const aplicar = () => {
     const propuesto = { tipo, valor: parseFloat(valor) || 0 };
-    const error = errorDescuento(propuesto, subtotal, tope);
+    const error = errorDescuentoTicketConRenglones({
+      items: useCartStore.getState().items,
+      propuesto,
+      topePct: tope,
+    });
     if (error) {
       toast.error(
         error.codigo === "tope" ? t("errors.tope", { tope: error.topePct }) : t(`errors.${error.codigo}`)

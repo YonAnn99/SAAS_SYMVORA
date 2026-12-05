@@ -128,3 +128,22 @@ describe("usePosCart: el carrito sobrevive a la recarga", () => {
     expect(useCartStore.getState().items).toHaveLength(0);
   });
 });
+
+describe("descuento por renglon en el carrito", () => {
+  beforeEach(() => vaciarCarritoGuardado());
+
+  it("se aplica, sobrevive al cambio de cantidad y se quita", () => {
+    const { result } = montar({ tenantId: "t1", userId: "u1" });
+    act(() => result.current.addItem({ ...mockItem, precioUnitario: 100 }));
+    act(() => result.current.setDescuentoRenglon("p1::general", { tipo: "porcentaje", valor: 10 }));
+    expect(result.current.items[0].descuento).toBe(10);
+    expect(result.current.totals.total).toBe(90);
+
+    act(() => result.current.updateQuantity("p1::general", 3));
+    expect(result.current.items[0].descuento).toBe(30);
+
+    act(() => result.current.setDescuentoRenglon("p1::general", null));
+    expect(result.current.items[0].descuento).toBe(0);
+    expect(result.current.totals.total).toBe(300);
+  });
+});

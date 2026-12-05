@@ -24,6 +24,8 @@ interface LineaConImporte {
   precioUnitario: number;
   cantidad: number;
   descuento: number;
+  /** Descuento propio del renglón como intención (ver `aplicarDescuentosDeRenglon`). */
+  descuentoItem?: DescuentoTicket | null;
 }
 
 const aCentavos = (n: number) => Math.round(n * 100);
@@ -50,8 +52,35 @@ export function montoDescuento(
 }
 
 /**
+ * Convierte el descuento propio de cada renglón (la intención `descuentoItem`) en
+ * pesos, sobre el importe del renglón (precio × cantidad). El monto fijo no pasa
+ * del importe. Sin intención, el `descuento` que ya traía el renglón se respeta
+ * (es el caso de «Corregir venta», que carga renglones con descuento horneado).
+ */
+export function aplicarDescuentosDeRenglon<T extends LineaConImporte>(items: T[]): T[] {
+  return items.map((item) => {
+    if (!item.descuentoItem) return item;
+    const importe = importeCentavos(item) / 100;
+    const monto = montoDescuento(importe, item.descuentoItem);
+    return monto === (item.descuento ?? 0) ? item : { ...item, descuento: monto };
+  });
+}
+
+/**
+ * Descuento PROPIO de un renglón en pesos (sin la parte del descuento del ticket),
+ * para mostrarlo en su línea. 0 si no tiene intención propia.
+ */
+export function descuentoPropioDeRenglon(item: LineaConImporte): number {
+  if (!item.descuentoItem) return 0;
+  return montoDescuento(importeCentavos(item) / 100, item.descuentoItem);
+}
+
+/**
  * Reparte el descuento del ticket entre los renglones, proporcional a su
  * importe y en centavos enteros.
+ *
+ * El descuento propio de cada renglón (`descuento`, ya calculado) va PRIMERO:
+ * el del ticket se reparte sobre lo que queda de cada uno y se SUMA al suyo.
  *
  * El sobrante del redondeo se asigna de a un centavo a los renglones con más
  * margen, así la suma cuadra EXACTO con el monto y ningún renglón pasa de su
@@ -62,7 +91,9 @@ export function repartirDescuento<T extends LineaConImporte>(
   items: T[],
   descuento: DescuentoTicket | null
 ): T[] {
-  const importes = items.map(importeCentavos);
+  // Base de cada renglón = su importe menos su descuento propio (nunca negativa).
+  const propios = items.map((l) => Math.min(aCentavos(l.descuento || 0), importeCentavos(l)));
+  const importes = items.map((l, i) => importeCentavos(l) - propios[i]);
   const subtotal = importes.reduce((a, b) => a + b, 0);
   const total = aCentavos(montoDescuento(subtotal / 100, descuento));
   if (total === 0 || subtotal === 0) return items;
@@ -82,7 +113,7 @@ export function repartirDescuento<T extends LineaConImporte>(
     }
   }
 
-  return items.map((item, i) => ({ ...item, descuento: partes[i] / 100 }));
+  return items.map((item, i) => ({ ...item, descuento: (propios[i] + partes[i]) / 100 }));
 }
 
 /** Etiqueta de la línea del carrito: "Descuento (10 %)" o "Descuento". */
@@ -124,6 +155,68 @@ export function errorDescuento(
           : 0;
     if (pct > topePct + 1e-9) return { codigo: "tope", topePct };
   }
+  return null;
+}
+
+/**
+ * Valida un descuento de UN renglón contra su importe y contra el tope del cajero.
+ *
+ * El tope (10 %) se mide como lo hace el servidor (migración 094): la SUMA de todos los
+ * descuentos manuales contra el subtotal del ticket. Por eso se cuentan los de los demás
+ * renglones y el del ticket (calculado sobre el neto), no solo este.
+ */
+export function errorDescuentoRenglon(args: {
+  items: LineaConImporte[];
+  /** Índice del renglón que se edita. */
+  indice: number;
+  propuesto: DescuentoTicket;
+  descuentoTicket: DescuentoTicket | null;
+  topePct: number | null;
+}): ErrorDescuento | null {
+  const { items, indice, propuesto, descuentoTicket, topePct } = args;
+  const linea = items[indice];
+  if (!linea) return { codigo: "cero" };
+  const importe = importeCentavos(linea) / 100;
+  const base = errorDescuento(propuesto, importe, null);
+  if (base) return base;
+  if (topePct === null) return null;
+
+  const conPropuesta = items.map((l, i) => ({
+    ...l,
+    descuentoItem: i === indice ? propuesto : l.descuentoItem,
+  }));
+  const repartidos = repartirDescuento(aplicarDescuentosDeRenglon(conPropuesta), descuentoTicket);
+  const subtotal = items.reduce((s, l) => s + importeCentavos(l), 0) / 100;
+  const totalDescuento = repartidos.reduce((s, l) => s + aCentavos(l.descuento || 0), 0) / 100;
+  if (subtotal > 0 && (totalDescuento / subtotal) * 100 > topePct + 1e-9) {
+    return { codigo: "tope", topePct };
+  }
+  return null;
+}
+
+/**
+ * Valida el descuento de TODO el ticket teniendo en cuenta los que ya tienen los renglones.
+ *
+ * El del ticket se calcula sobre lo que queda tras los descuentos de renglón, pero el tope del
+ * cajero se mide contra el subtotal completo y con todos los descuentos sumados (como el servidor).
+ */
+export function errorDescuentoTicketConRenglones(args: {
+  items: LineaConImporte[];
+  propuesto: DescuentoTicket;
+  topePct: number | null;
+}): ErrorDescuento | null {
+  const { items, propuesto, topePct } = args;
+  const conRenglones = aplicarDescuentosDeRenglon(items);
+  const bruto = items.reduce((s, l) => s + importeCentavos(l), 0) / 100;
+  const propios = conRenglones.reduce((s, l) => s + aCentavos(Math.min(l.descuento || 0, importeCentavos(l) / 100)), 0) / 100;
+  const neto = Math.max(bruto - propios, 0);
+
+  const base = errorDescuento(propuesto, neto, null);
+  if (base) return base;
+  if (topePct === null) return null;
+
+  const total = propios + montoDescuento(neto, propuesto);
+  if (bruto > 0 && (total / bruto) * 100 > topePct + 1e-9) return { codigo: "tope", topePct };
   return null;
 }
 

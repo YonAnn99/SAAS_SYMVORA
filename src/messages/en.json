@@ -1220,6 +1220,24 @@
       "generalProduct": "General product",
       "unclassified": "unclassified"
     },
+    "lineDiscount": {
+      "add": "Add discount",
+      "label": "Discount",
+      "labelPct": "Discount ({valor} %)",
+      "title": "Discount on: {importe}",
+      "amount": "Discount amount",
+      "percent": "Percentage discount",
+      "apply": "Apply discount",
+      "cancel": "Cancel",
+      "remove": "Remove discount",
+      "max": "Maximum {tope} % of the ticket.",
+      "errors": {
+        "cero": "Enter a discount greater than zero",
+        "mas-de-100": "The percentage can't exceed 100",
+        "mayor-que-subtotal": "The discount can't exceed the product amount",
+        "tope": "You can discount at most {tope} % of the ticket"
+      }
+    },
     "discount": {
       "label": "Discount",
       "labelPct": "Discount ({valor}%)",

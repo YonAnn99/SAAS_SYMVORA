@@ -3,7 +3,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { useCartStore } from "../stores/cart";
 import { calculateSaleTotals } from "../services/pos-service";
-import { repartirDescuento, type DescuentoTicket } from "../descuento-ticket";
+import { aplicarDescuentosDeRenglon, repartirDescuento, type DescuentoTicket } from "../descuento-ticket";
 import type { SaleTotals } from "../types/pos.types";
 
 export interface PosCartState {
@@ -15,6 +15,7 @@ export interface PosCartState {
   removeItem: ReturnType<typeof useCartStore.getState>["removeItem"];
   updateQuantity: ReturnType<typeof useCartStore.getState>["updateQuantity"];
   updateInsumos: ReturnType<typeof useCartStore.getState>["updateInsumos"];
+  setDescuentoRenglon: ReturnType<typeof useCartStore.getState>["setDescuentoRenglon"];
   setIncludeIva: ReturnType<typeof useCartStore.getState>["setIncludeIva"];
   descuentoTicket: DescuentoTicket | null;
   setDescuentoTicket: ReturnType<typeof useCartStore.getState>["setDescuentoTicket"];
@@ -56,9 +57,10 @@ export function usePosCart(tenantId: string | null, userId: string | null): PosC
     }
   }, [hidratado, duenio]);
 
-  // El descuento del ticket se reparte AQUI, una sola vez: todo lo que recibe
-  // `items` (totales, cobro, terminal, ticket) ve ya los renglones con su parte.
-  const items = repartirDescuento(store.items, store.descuentoTicket);
+  // Los descuentos se resuelven AQUI, una sola vez: todo lo que recibe `items`
+  // (totales, cobro, terminal, ticket) ve ya cada renglon con su descuento final.
+  // Primero el propio de cada renglon; el del ticket se reparte sobre lo que queda.
+  const items = repartirDescuento(aplicarDescuentosDeRenglon(store.items), store.descuentoTicket);
   const totals = calculateSaleTotals(items, store.includeIva);
   const itemCount = items.reduce((sum, item) => sum + item.cantidad, 0);
 
@@ -71,6 +73,7 @@ export function usePosCart(tenantId: string | null, userId: string | null): PosC
     removeItem: store.removeItem,
     updateQuantity: store.updateQuantity,
     updateInsumos: store.updateInsumos,
+    setDescuentoRenglon: store.setDescuentoRenglon,
     setIncludeIva: store.setIncludeIva,
     descuentoTicket: store.descuentoTicket,
     setDescuentoTicket: store.setDescuentoTicket,

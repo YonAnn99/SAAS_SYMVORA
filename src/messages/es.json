@@ -1220,6 +1220,24 @@
       "generalProduct": "Producto general",
       "unclassified": "sin clasificar"
     },
+    "lineDiscount": {
+      "add": "Agregar descuento",
+      "label": "Descuento",
+      "labelPct": "Descuento ({valor} %)",
+      "title": "Descuento en: {importe}",
+      "amount": "Descuento en monto",
+      "percent": "Descuento porcentual",
+      "apply": "Aplicar descuento",
+      "cancel": "Cancelar",
+      "remove": "Quitar descuento",
+      "max": "Máximo {tope} % del ticket.",
+      "errors": {
+        "cero": "Escribe un descuento mayor que cero",
+        "mas-de-100": "El porcentaje no puede pasar de 100",
+        "mayor-que-subtotal": "El descuento no puede ser mayor que el importe del producto",
+        "tope": "Puedes descontar como máximo {tope} % del ticket"
+      }
+    },
     "discount": {
       "label": "Descuento",
       "labelPct": "Descuento ({valor} %)",
