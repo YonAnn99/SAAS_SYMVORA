@@ -2,6 +2,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { cropToSquareWebP } from "@/lib/image";
 import { elegirCodigosLibres } from "@/lib/codigo-barras";
 import { leerPorTramos } from "@/lib/leer-por-tramos";
+import { galeriaDeProducto, rutaDeStorage } from "@/lib/imagenes-producto";
 import type { Producto } from "../types/inventory.types";
 
 export interface ProductInput {
@@ -22,6 +23,11 @@ export interface ProductInput {
   permite_lotes: boolean;
   permite_variantes: boolean;
   imagen_url: string | null;
+  /**
+   * Fotos adicionales (migración 159). Solo se manda cuando el negocio las usa o las cambia: así un
+   * guardado normal no toca la columna.
+   */
+  imagenes_extra?: string[];
 }
 
 /**
@@ -240,8 +246,62 @@ export async function updateProduct(
 
 export async function deleteProduct(productId: string): Promise<void> {
   const supabase = createSupabaseBrowserClient();
+  // Sus fotos se leen ANTES: una vez borrada la fila ya no hay de donde sacarlas.
+  const fotos = await fotosDelProducto(productId);
   const { error } = await supabase.from("productos").delete().eq("id", productId);
   if (error) throw error;
+  if (fotos) await borrarImagenesProducto(galeriaDeProducto(fotos), fotos.tenant_id);
+}
+
+/** Fotos y negocio de un producto; `null` si no se pudieron leer (entonces no se limpia nada). */
+async function fotosDelProducto(productId: string) {
+  const supabase = createSupabaseBrowserClient();
+  const completo = await supabase
+    .from("productos")
+    .select("tenant_id, imagen_url, imagenes_extra")
+    .eq("id", productId)
+    .maybeSingle();
+  if (!completo.error && completo.data) return completo.data as { tenant_id: string; imagen_url: string | null; imagenes_extra: string[] | null };
+  // Antes de la migración 159 la columna no existe: solo la principal.
+  const simple = await supabase.from("productos").select("tenant_id, imagen_url").eq("id", productId).maybeSingle();
+  if (simple.error || !simple.data) return null;
+  return { ...(simple.data as { tenant_id: string; imagen_url: string | null }), imagenes_extra: null };
+}
+
+/**
+ * Borra de Storage las fotos que ya nadie usa (migración 159; antes quedaban huérfanas).
+ *
+ * Mejor esfuerzo, y solo lo seguro: nunca lanza (el producto ya se guardó o se borró, un archivo suelto no
+ * debe convertirse en un error); solo toca archivos de la carpeta de ESTE negocio en `product-images`; y no
+ * borra una foto que otro producto o variante siga usando. Si no se puede comprobar eso, no borra.
+ */
+export async function borrarImagenesProducto(urls: readonly string[], tenantId: string): Promise<void> {
+  try {
+    const candidatas = urls
+      .map((url) => ({ url, ruta: rutaDeStorage(url, tenantId) }))
+      .filter((c): c is { url: string; ruta: string } => c.ruta !== null);
+    if (candidatas.length === 0) return;
+
+    const supabase = createSupabaseBrowserClient();
+    const lista = candidatas.map((c) => c.url);
+    const [comoPrincipal, comoExtra, enVariantes] = await Promise.all([
+      supabase.from("productos").select("imagen_url").eq("tenant_id", tenantId).in("imagen_url", lista),
+      supabase.from("productos").select("imagenes_extra").eq("tenant_id", tenantId).overlaps("imagenes_extra", lista),
+      supabase.from("variantes_producto").select("imagen_url").eq("tenant_id", tenantId).in("imagen_url", lista),
+    ]);
+    // Sin poder comprobar quien mas la usa, mas vale dejar el archivo.
+    if (comoPrincipal.error || comoExtra.error || enVariantes.error) return;
+
+    const enUso = new Set<string>();
+    for (const f of comoPrincipal.data ?? []) if (f.imagen_url) enUso.add(f.imagen_url);
+    for (const f of enVariantes.data ?? []) if (f.imagen_url) enUso.add(f.imagen_url);
+    for (const f of comoExtra.data ?? []) for (const u of (f.imagenes_extra as string[] | null) ?? []) enUso.add(u);
+
+    const rutas = candidatas.filter((c) => !enUso.has(c.url)).map((c) => c.ruta);
+    if (rutas.length > 0) await supabase.storage.from("product-images").remove(rutas);
+  } catch {
+    // Mejor esfuerzo: ver arriba.
+  }
 }
 
 /**
@@ -319,8 +379,9 @@ export async function fetchArchivedProducts(tenantId: string): Promise<Producto[
  * Lo que hace es exactamente lo de antes: recorte cuadrado a 800x800 en webp,
  * bucket `product-images`, ruta `{tenant_id}/{uuid}.webp`.
  *
- * ⚠️ La imagen anterior NO se borra al reemplazarla: cada subida usa un UUID
- * nuevo y queda huerfana en Storage. Es un fallo preexistente, anotado aparte.
+ * La foto anterior NO se borra aqui: cada subida usa un UUID nuevo. Quien guarda el
+ * producto (`product-dialog.tsx`) borra despues las que ya no usa con
+ * `borrarImagenesProducto`.
  */
 export async function subirImagenProducto(
   file: File,

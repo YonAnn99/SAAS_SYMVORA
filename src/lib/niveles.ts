@@ -11,6 +11,8 @@
  *   Premium     ilimitadas   sí            sí                    sí
  *   heredado    ilimitadas   sí            sí                    sí
  *
+ * Fotos por producto (`imagenesMax`, migración 159): Básico 1; Pro, Premium y heredado 4.
+ *
  * «Heredado» (`nivel` NULL en `subscriptions`) son los clientes de antes de los niveles y quien está en la
  * prueba de 14 días: tienen todo, sin tope. Solo un cobro confirmado de un nivel nuevo lo cambia.
  *
@@ -36,12 +38,14 @@ export interface FuncionesPlan {
   lealtad: boolean;
   catalogo: boolean;
   pedidos: boolean;
+  /** Fotos por producto (migración 159): 1 en Básico, 4 en Pro, Premium y heredado. */
+  imagenesMax: number;
 }
 
 export const FUNCIONES_POR_NIVEL: Record<Nivel, FuncionesPlan> = {
-  basico: { nivel: "basico", sucursalesMax: 1, lealtad: false, catalogo: false, pedidos: false },
-  pro: { nivel: "pro", sucursalesMax: 3, lealtad: true, catalogo: true, pedidos: true },
-  premium: { nivel: "premium", sucursalesMax: null, lealtad: true, catalogo: true, pedidos: true },
+  basico: { nivel: "basico", sucursalesMax: 1, lealtad: false, catalogo: false, pedidos: false, imagenesMax: 1 },
+  pro: { nivel: "pro", sucursalesMax: 3, lealtad: true, catalogo: true, pedidos: true, imagenesMax: 4 },
+  premium: { nivel: "premium", sucursalesMax: null, lealtad: true, catalogo: true, pedidos: true, imagenesMax: 4 },
 };
 
 /** Sin nivel: todo permitido. También lo que se asume mientras carga o si falla la red. */
@@ -51,6 +55,7 @@ export const FUNCIONES_HEREDADO: FuncionesPlan = {
   lealtad: true,
   catalogo: true,
   pedidos: true,
+  imagenesMax: 4,
 };
 
 export function esNivel(valor: unknown): valor is Nivel {

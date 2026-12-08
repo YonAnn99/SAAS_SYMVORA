@@ -47,6 +47,11 @@ export interface CatalogoProducto {
   descripcion: string | null;
   categoria: string | null;
   imagen_url: string | null;
+  /**
+   * Galería del producto (159): la principal primero y hasta 3 más. Ausente en respuestas anteriores a la
+   * migración: entonces solo hay `imagen_url`.
+   */
+  imagenes?: string[];
   unidad_medida: string;
   contenido_cantidad: number | null;
   contenido_unidad: string | null;

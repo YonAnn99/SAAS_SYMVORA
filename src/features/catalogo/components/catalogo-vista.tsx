@@ -12,7 +12,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import { monedaDe, type Moneda } from "@/lib/money";
-import { ClipboardList, Loader2, MapPin, Minus, Package, Plus, Search, ShoppingBag, Sparkles, Star, Trash2, X } from "lucide-react";
+import { ClipboardList, Images as ImageIcon, Loader2, MapPin, Minus, Package, Plus, Search, ShoppingBag, Sparkles, Star, Trash2, X } from "lucide-react";
 import { abreviatura, esFraccionable, normalizarCantidad, textoContenido } from "@/lib/unidades";
 import { urlWhatsApp } from "@/lib/whatsapp";
 import {
@@ -27,6 +27,7 @@ import {
 } from "../pedido";
 import type { CatalogoEncabezado, CatalogoPagina, CatalogoProducto, CatalogoVariante } from "../types";
 import { FormularioPedido } from "./formulario-pedido";
+import { Foto, GaleriaProducto } from "./galeria-producto";
 import { almacenDelNavegador, leerPedidosGuardados, type PedidoGuardado } from "../mis-pedidos";
 
 /** Categorías visibles antes de «Ver más categorías». */
@@ -206,7 +207,8 @@ export function CatalogoVista({
   const estimado = totalEstimado(lineas);
 
   const elegir = (p: CatalogoProducto) => {
-    if (p.variantes.length > 0 || esFraccionable(p.unidad_medida)) setElegido(p);
+    // Con varias fotos también se abre la hoja: ahí vive la galería. Con una sola, agrega de un toque como siempre.
+    if (p.variantes.length > 0 || esFraccionable(p.unidad_medida) || (p.imagenes?.length ?? 0) > 1) setElegido(p);
     else agregar(p, null);
   };
 
@@ -505,27 +507,6 @@ function Chip({
   );
 }
 
-function Foto({ src, alt, className }: { src: string | null; alt: string; className?: string }) {
-  if (!src) {
-    return (
-      <div className={`flex items-center justify-center bg-slate-100 text-slate-300 ${className ?? ""}`}>
-        <Package className="h-10 w-10" aria-hidden="true" />
-      </div>
-    );
-  }
-  return (
-    <Image
-      src={src}
-      alt={alt}
-      width={400}
-      height={400}
-      unoptimized
-      loading="lazy"
-      className={`bg-white object-cover ${className ?? ""}`}
-    />
-  );
-}
-
 function TarjetaProducto({
   producto,
   color,
@@ -548,6 +529,8 @@ function TarjetaProducto({
     especial != null && producto.precio_min != null ? formatearPrecio(producto.precio_min, moneda) : null;
   const contenido = textoContenido(producto);
   const conVariantes = producto.variantes.length > 0;
+  const totalFotos = producto.imagenes?.length ?? 0;
+  const conGaleria = totalFotos > 1;
   return (
     <article
       className={`flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white ${
@@ -556,6 +539,20 @@ function TarjetaProducto({
     >
       <div className="relative">
         <Foto src={producto.imagen_url} alt={producto.nombre} className="aspect-square w-full" />
+        {conGaleria && producto.disponible && (
+          <button
+            type="button"
+            onClick={onElegir}
+            className="absolute inset-0"
+            aria-label={`Ver fotos de ${producto.nombre}`}
+          />
+        )}
+        {conGaleria && (
+          <span className="pointer-events-none absolute right-2 bottom-2 flex items-center gap-1 rounded-full bg-slate-900/70 px-2 py-0.5 text-xs font-medium text-white">
+            <ImageIcon className="h-3 w-3" aria-hidden="true" />
+            {totalFotos}
+          </span>
+        )}
         {!producto.disponible && (
           <span className="absolute top-2 left-2 rounded-full bg-slate-900/80 px-2 py-0.5 text-xs font-medium text-white">
             Agotado
@@ -675,7 +672,14 @@ function HojaEleccion({
   const [cantidadTexto, setCantidadTexto] = useState("1");
   const cantidad = normalizarCantidad(cantidadTexto, unidad);
   const precioUnitario = precioDeLinea(producto, variante);
-  const foto = variante?.imagen_url ?? producto.imagen_url;
+  // La foto propia de la variante elegida manda; si no, la galería del producto (o su foto de siempre).
+  const galeria = variante?.imagen_url
+    ? [variante.imagen_url]
+    : producto.imagenes && producto.imagenes.length > 0
+      ? producto.imagenes
+      : producto.imagen_url
+        ? [producto.imagen_url]
+        : [];
   const conVariantes = producto.variantes.length > 0;
   const listo = cantidad != null && (!conVariantes || variante?.disponible);
 
@@ -703,7 +707,7 @@ function HojaEleccion({
       }
     >
       <div className="space-y-4">
-        <Foto src={foto} alt={producto.nombre} className="mx-auto aspect-square w-40 rounded-2xl" />
+        <GaleriaProducto key={galeria.join("|")} imagenes={galeria} alt={producto.nombre} />
         {producto.descripcion && <p className="text-sm text-slate-600">{producto.descripcion}</p>}
 
         {conVariantes && (

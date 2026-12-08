@@ -3,6 +3,9 @@
 import { useMoneda } from "@/hooks/use-moneda";
 
 import { usePermissions } from "@/hooks/use-permissions";
+import { usePlan } from "@/hooks/use-plan";
+import { galeriaDeProducto, limiteDeImagenes, separarGaleria, urlsQuitadas } from "@/lib/imagenes-producto";
+import { FotosAdicionalesProducto, type FotoExtra } from "./fotos-adicionales-producto";
 import { InsumosServicioEditor } from "./insumos-servicio-editor";
 import { useTranslations } from "next-intl";
 import {
@@ -33,7 +36,6 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { calcularMargenProducto } from "@/lib/profit";
 import { FileUpload } from "@/components/ui/file-upload";
 import { IMAGEN_PRODUCTO } from "@/lib/imagen-validacion";
-import { Sparkles, Undo2 } from "lucide-react";
 import { Accordion, AccordionItem } from "@/components/ui/accordion";
 import {
   Dialog,
@@ -58,6 +60,7 @@ import {
   type ProductFormData,
 } from "../../types/inventory.types";
 import {
+  borrarImagenesProducto,
   subirImagenProducto,
   type ProductInput,
 } from "../../services/product-service";
@@ -116,28 +119,23 @@ export function ProductDialog({
   const barcodeInputRef = useRef<HTMLInputElement>(null);
   const [imagenFile, setImagenFile] = useState<File | null>(null);
   const [imagenPreview, setImagenPreview] = useState<string | null>(null);
-  const [imagenRemoved, setImagenRemoved] = useState(false);
+  /**
+   * URL ya guardada de la foto principal mientras no se elija una nueva (`imagenFile`). Es lo que se
+   * conserva al guardar; `null` = sin foto principal. Cambia al quitar la foto o al usar otra como principal.
+   */
+  const [imagenPrincipalUrl, setImagenPrincipalUrl] = useState<string | null>(null);
+  /** Fotos adicionales (migración 159), después de la principal. */
+  const [fotosExtra, setFotosExtra] = useState<FotoExtra[]>([]);
+  const { funciones, listo: planListo } = usePlan();
+  const limiteFotos = limiteDeImagenes(funciones);
   const [uploadingImage, setUploadingImage] = useState(false);
-  /**
-   * La foto tal y como la eligió el cliente, antes de quitarle el fondo.
-   *
-   * Guardarla es lo que permite el "Restaurar original", y de paso es la dedupe:
-   * mientras exista, el botón ya no dice "Quitar fondo", así que sobre la misma
-   * imagen no se puede pagar dos veces.
-   */
-  const [imagenOriginal, setImagenOriginal] = useState<File | null>(null);
-  const [quitandoFondo, setQuitandoFondo] = useState(false);
-  /**
-   * Si la imagen se proceso con la llave de SANDBOX, que marca todas las
-   * imagenes con marca de agua. Lo dice el servidor en una cabecera, deducido de
-   * la propia llave. Sin este aviso el comerciante guardaria en su catalogo una
-   * foto marcada sin que nada se lo dijera.
-   */
-  const [conMarcaDeAgua, setConMarcaDeAgua] = useState(false);
 
   const syncFromEditing = (product: Producto | null) => {
     setImagenFile(null);
-    setImagenRemoved(false);
+    setImagenPrincipalUrl(product?.imagen_url ?? null);
+    setFotosExtra(
+      (product?.imagenes_extra ?? []).map((url) => ({ id: url, url, file: null, preview: url }))
+    );
     setImagenPreview(product?.imagen_url ?? null);
     if (product) {
       setFormData({
@@ -208,7 +206,8 @@ export function ProductDialog({
       setFormData(defaultProductFormData);
       setImagenFile(null);
       setImagenPreview(null);
-      setImagenRemoved(false);
+      setImagenPrincipalUrl(null);
+      setFotosExtra([]);
       setAutoBarcode(true);
     }
     onOpenChange(next);
@@ -285,64 +284,35 @@ export function ProductDialog({
 
   const handleImagenSelect = (file: File) => {
     setImagenFile(file);
-    setImagenOriginal(null);
-    setConMarcaDeAgua(false);
-    setImagenRemoved(false);
     setImagenPreview(URL.createObjectURL(file));
   };
 
   const handleImagenRemove = () => {
     setImagenFile(null);
-    setImagenOriginal(null);
-    setConMarcaDeAgua(false);
     setImagenPreview(null);
-    setImagenRemoved(true);
+    setImagenPrincipalUrl(null);
   };
 
-  const handleQuitarFondo = async () => {
-    if (!imagenFile || !tenantId) return;
-    setQuitandoFondo(true);
-    try {
-      const envio = new FormData();
-      // Se manda la foto SIN recortar: recortarla a cuadrado antes de quitar el
-      // fondo podría cortar parte del producto. El recorte ocurre al subir.
-      envio.append("imagen", imagenFile);
-      envio.append("tenant_id", tenantId);
-
-      const res = await fetch("/api/productos/quitar-fondo", {
-        method: "POST",
-        body: envio,
-      });
-
-      if (!res.ok) {
-        const cuerpo = await res.json().catch(() => null);
-        toast.error(cuerpo?.error ?? t("products.form.imageImproveError"));
-        return;
-      }
-
-      setConMarcaDeAgua(res.headers.get("X-Photoroom-Modo") === "sandbox");
-
-      const recorte = await res.blob();
-      const recortada = new File([recorte], "producto-sin-fondo.webp", {
-        type: "image/webp",
-      });
-      setImagenOriginal(imagenFile);
-      setImagenFile(recortada);
-      setImagenPreview(URL.createObjectURL(recortada));
-      toast.success(t("products.form.bgRemoved"));
-    } catch {
-      toast.error(t("products.form.imageImproveNetwork"));
-    } finally {
-      setQuitandoFondo(false);
-    }
-  };
-
-  const handleRestaurarOriginal = () => {
-    if (!imagenOriginal) return;
-    setConMarcaDeAgua(false);
-    setImagenFile(imagenOriginal);
-    setImagenPreview(URL.createObjectURL(imagenOriginal));
-    setImagenOriginal(null);
+  /** Intercambia la foto principal con la adicional `indice`: la principal de antes ocupa su lugar. */
+  const hacerPrincipalExtra = (indice: number) => {
+    const elegida = fotosExtra[indice];
+    if (!elegida) return;
+    const anterior: FotoExtra | null = imagenPreview
+      ? {
+          id: crypto.randomUUID(),
+          url: imagenFile ? null : imagenPrincipalUrl,
+          file: imagenFile,
+          preview: imagenPreview,
+        }
+      : null;
+    setImagenFile(elegida.file);
+    setImagenPreview(elegida.preview);
+    setImagenPrincipalUrl(elegida.url);
+    setFotosExtra(
+      anterior
+        ? fotosExtra.map((f, i) => (i === indice ? anterior : f))
+        : fotosExtra.filter((_, i) => i !== indice)
+    );
   };
 
   /** Valida, sube la imagen y guarda. `true` si quedo guardado. */
@@ -383,27 +353,47 @@ export function ProductDialog({
       return false;
     }
 
-    let imagen_url = editingProduct?.imagen_url ?? null;
+    // Fotos: las nuevas se suben en orden (principal primero) y el producto se guarda con la galería
+    // resultante. Si algo falla, lo ya subido en este intento se borra: no queda huérfano en Storage.
+    const galeriaAntes = editingProduct ? galeriaDeProducto(editingProduct) : [];
+    const subidas: string[] = [];
+    let principal: string | null = imagenPrincipalUrl;
+    const extras: string[] = [];
 
-    if (imagenFile) {
-      setUploadingImage(true);
-      try {
-        imagen_url = await subirImagenProducto(imagenFile, tenantId);
-      } catch (error) {
-        toast.error(
-          t("products.form.uploadError", {
-            detalle: error instanceof Error ? error.message : t("products.form.tryAgain"),
-          })
-        );
-        return false;
-      } finally {
-        setUploadingImage(false);
+    if (imagenFile || fotosExtra.some((f) => f.file)) setUploadingImage(true);
+    try {
+      if (imagenFile) {
+        principal = await subirImagenProducto(imagenFile, tenantId);
+        subidas.push(principal);
       }
-    } else if (imagenRemoved) {
-      imagen_url = null;
+      for (const foto of fotosExtra) {
+        if (foto.file) {
+          const url = await subirImagenProducto(foto.file, tenantId);
+          subidas.push(url);
+          extras.push(url);
+        } else if (foto.url) {
+          extras.push(foto.url);
+        }
+      }
+    } catch (error) {
+      await borrarImagenesProducto(subidas, tenantId);
+      toast.error(
+        t("products.form.uploadError", {
+          detalle: error instanceof Error ? error.message : t("products.form.tryAgain"),
+        })
+      );
+      return false;
+    } finally {
+      setUploadingImage(false);
     }
 
-    return onSave({
+    // Sin principal pero con adicionales, la primera adicional pasa a principal.
+    const galeria = separarGaleria([principal, ...extras].filter((u): u is string => Boolean(u)));
+    const imagen_url = galeria.imagen_url;
+    // La columna solo se manda si el negocio usa fotos adicionales o las tenia: un guardado normal no la toca.
+    const mandarExtras = galeria.imagenes_extra.length > 0 || (editingProduct?.imagenes_extra?.length ?? 0) > 0;
+
+    const guardado = await onSave({
       nombre: formData.nombre,
       descripcion: formData.descripcion || null,
       codigo_barras: formData.codigo_barras || null,
@@ -420,7 +410,19 @@ export function ProductDialog({
       permite_lotes: formData.permite_lotes,
       permite_variantes: formData.permite_variantes,
       imagen_url,
+      ...(mandarExtras ? { imagenes_extra: galeria.imagenes_extra } : {}),
     });
+
+    // Guardado: se borran de Storage las fotos que el producto ya no usa. No guardado: las recien subidas.
+    if (guardado) {
+      await borrarImagenesProducto(
+        urlsQuitadas(galeriaAntes, [imagen_url, ...galeria.imagenes_extra].filter((u): u is string => Boolean(u))),
+        tenantId
+      );
+    } else {
+      await borrarImagenesProducto(subidas, tenantId);
+    }
+    return guardado;
   };
 
   // Editar: boton de siempre, y se cierra al guardar.
@@ -815,53 +817,27 @@ export function ProductDialog({
             allowCamera
           />
 
-          {/* Quitar el fondo es OPCIONAL y cuesta dinero por imagen, así que
-              solo aparece cuando hay una foto recién elegida y solo actúa si el
-              cliente lo pide. Sobre la imagen ya guardada de un producto que se
-              está editando no se ofrece: ya está en Storage y reprocesarla sería
-              pagar por algo que nadie pidió. */}
-          {imagenFile && (
-            <div className="flex items-center gap-2">
-              {imagenOriginal ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs"
-                  onClick={handleRestaurarOriginal}
-                >
-                  <Undo2 className="mr-1.5 h-3.5 w-3.5" />
-                  {t("products.form.restoreOriginal")}
-                </Button>
-              ) : (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="h-8 text-xs"
-                  disabled={quitandoFondo}
-                  onClick={() => void handleQuitarFondo()}
-                >
-                  <Sparkles className="mr-1.5 h-3.5 w-3.5" />
-                  {quitandoFondo ? t("products.form.removingBg") : t("products.form.removeBg")}
-                </Button>
-              )}
-              {imagenOriginal && !conMarcaDeAgua && (
-                <span className="text-xs text-muted-foreground">
-                  {t("products.form.bgRemoved")}
-                </span>
-              )}
+          {/* Más fotos (Pro y Premium). Con el plan Básico, el control de siempre y un aviso discreto;
+              un negocio que bajó de plan sigue viendo las que ya tiene y solo puede quitarlas. */}
+          {limiteFotos > 1 || fotosExtra.length > 0 ? (
+            <div className="space-y-1.5 border-t border-border pt-3">
+              <FotosAdicionalesProducto
+                fotos={fotosExtra}
+                onChange={setFotosExtra}
+                onHacerPrincipal={hacerPrincipalExtra}
+                puedeAgregar={Boolean(imagenPreview) && (imagenPreview ? 1 : 0) + fotosExtra.length < limiteFotos}
+              />
+              <p className="text-[11px] text-muted-foreground">
+                {t("products.form.gallery.countHint", {
+                  n: (imagenPreview ? 1 : 0) + fotosExtra.length,
+                  max: Math.max(limiteFotos, (imagenPreview ? 1 : 0) + fotosExtra.length),
+                })}
+              </p>
             </div>
-          )}
-
-          {/* La llave de sandbox marca TODAS las imágenes. Se avisa en el
-              momento y con "Restaurar original" a un clic, en vez de dejar que
-              el comerciante guarde una foto marcada sin enterarse. Desaparece
-              solo el día que se use la llave live. */}
-          {conMarcaDeAgua && (
-            <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-              {t("products.form.watermark")}
-            </p>
+          ) : (
+            planListo && (
+              <p className="text-[11px] text-muted-foreground">{t("products.form.gallery.planHint")}</p>
+            )
           )}
             </div>
           </AccordionItem>

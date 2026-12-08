@@ -137,6 +137,8 @@ export type Database = {
           categoria: string | null;
           proveedor_id: string | null;
           imagen_url: string | null;
+          /** Fotos adicionales (migración 159), hasta 3. Ausente hasta aplicar la migración. */
+          imagenes_extra?: string[];
           clave_prod_serv: string | null;
           clave_unidad: string | null;
           no_identificacion: string | null;
@@ -164,6 +166,7 @@ export type Database = {
           categoria?: string | null;
           proveedor_id?: string | null;
           imagen_url?: string | null;
+          imagenes_extra?: string[];
           clave_prod_serv?: string | null;
           clave_unidad?: string | null;
           no_identificacion?: string | null;
@@ -191,6 +194,7 @@ export type Database = {
           categoria?: string | null;
           proveedor_id?: string | null;
           imagen_url?: string | null;
+          imagenes_extra?: string[];
           clave_prod_serv?: string | null;
           clave_unidad?: string | null;
           no_identificacion?: string | null;

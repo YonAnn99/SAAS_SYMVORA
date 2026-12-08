@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 import { useModulos } from "@/hooks/use-modulos";
 import Image from "next/image";
 import { Archive, ChevronRight, Layers, Package, Pencil, Plus } from "lucide-react";
+import { BarraScrollSuperior } from "@/components/ui/barra-scroll-superior";
 import { BotonEliminar } from "@/components/ui/boton-eliminar";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -294,7 +295,7 @@ export const ProductsTable = memo(function ProductsTable({
           </div>
           )}
           {esTabla && (
-          <div className="hidden overflow-x-auto md:block">
+          <BarraScrollSuperior className="hidden md:block">
             <Table>
               <TableHeader>
                 <TableRow>
@@ -714,7 +715,7 @@ export const ProductsTable = memo(function ProductsTable({
                 )}
               </TableBody>
             </Table>
-          </div>
+          </BarraScrollSuperior>
           )}
           </>
         )}

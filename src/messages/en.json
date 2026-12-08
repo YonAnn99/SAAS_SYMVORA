@@ -572,9 +572,6 @@
       "createShort": "Create"
     },
     "form": {
-      "imageImproveError": "Couldn't improve the image.",
-      "bgRemoved": "Background removed",
-      "imageImproveNetwork": "Couldn't improve the image. Check your connection.",
       "enterPrice": "Enter the sale price",
       "uploadError": "Error uploading the image: {detalle}",
       "tryAgain": "try again",
@@ -624,10 +621,18 @@
       "noPhoto": "No photo",
       "dragPhoto": "Drag a product photo or click to select one",
       "photoHint": "It's cropped to a square and optimized automatically",
-      "restoreOriginal": "Restore original",
-      "removingBg": "Removing background...",
-      "removeBg": "Remove background",
-      "watermark": "Test image: it has a watermark. Don't save it to your catalog — use \"Restore original\".",
+      "gallery": {
+        "title": "More product photos",
+        "add": "Add photo",
+        "remove": "Remove photo",
+        "makeMain": "Use as main photo",
+        "moveLeft": "Move left",
+        "moveRight": "Move right",
+        "photoN": "Product photo {n}",
+        "invalid": "That photo can't be used",
+        "planHint": "Up to 4 photos per product on the Pro and Premium plans.",
+        "countHint": "{n} of {max} photos"
+      },
       "uploadingImage": "Uploading image...",
       "saveChanges": "Save changes",
       "slideCreate": "Slide to create product",

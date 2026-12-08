@@ -28,6 +28,11 @@ const MIGRACION = readFileSync(
   join(process.cwd(), "supabase/migrations/140_niveles_de_suscripcion.sql"),
   "utf8"
 );
+// `plan_funciones` se redefinió en la 159 (suma `imagenes_max`): esa es la definición vigente.
+const MIGRACION_PLAN = readFileSync(
+  join(process.cwd(), "supabase/migrations/159_imagenes_multiples_producto.sql"),
+  "utf8"
+);
 
 /** El bloque `jsonb_build_object(...)` de `plan_funciones` para un nivel (o ELSE = heredado). */
 function deLaMigracion(etiqueta: "basico" | "pro" | "premium" | "heredado"): FuncionesPlan {
@@ -35,8 +40,8 @@ function deLaMigracion(etiqueta: "basico" | "pro" | "premium" | "heredado"): Fun
     etiqueta === "heredado"
       ? /ELSE jsonb_build_object\(([\s\S]*?)\)\s*END/
       : new RegExp(`WHEN '${etiqueta}' THEN jsonb_build_object\\(([\\s\\S]*?)\\)\\s*(?:WHEN|ELSE)`);
-  const bloque = MIGRACION.match(patron)?.[1];
-  if (!bloque) throw new Error(`No encontré el bloque de ${etiqueta} en la migración 140`);
+  const bloque = MIGRACION_PLAN.match(patron)?.[1];
+  if (!bloque) throw new Error(`No encontré el bloque de ${etiqueta} en la migración 159`);
   const valor = (clave: string): string => {
     const m = bloque.match(new RegExp(`'${clave}',\\s*(NULL|true|false|\\d+|'[a-z]+')`));
     if (!m) throw new Error(`Falta ${clave} en ${etiqueta}`);
@@ -50,11 +55,12 @@ function deLaMigracion(etiqueta: "basico" | "pro" | "premium" | "heredado"): Fun
     lealtad: valor("lealtad") === "true",
     catalogo: valor("catalogo") === "true",
     pedidos: valor("pedidos") === "true",
+    imagenesMax: Number(valor("imagenes_max")),
   };
 }
 
 describe("niveles: el código y la base dicen lo mismo", () => {
-  it.each(NIVELES_ORDEN)("%s coincide con plan_funciones de la migración 140", (nivel) => {
+  it.each(NIVELES_ORDEN)("%s coincide con plan_funciones de la migración 159", (nivel) => {
     expect(FUNCIONES_POR_NIVEL[nivel]).toEqual(deLaMigracion(nivel));
   });
 
@@ -72,7 +78,7 @@ describe("niveles: el código y la base dicen lo mismo", () => {
 describe("funciones por nivel", () => {
   it("Básico: una sucursal, sin lealtad, sin catálogo, sin pedidos", () => {
     const f = funcionesDe("basico");
-    expect(f).toMatchObject({ sucursalesMax: 1, lealtad: false, catalogo: false, pedidos: false });
+    expect(f).toMatchObject({ sucursalesMax: 1, lealtad: false, catalogo: false, pedidos: false, imagenesMax: 1 });
     expect(permiteFuncion(f, "sucursales")).toBe(false);
   });
 
