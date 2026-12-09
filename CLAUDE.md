@@ -137,6 +137,19 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     por tramos. El POS hace lo mismo en `product-grid.tsx` (tarjetas por tramos; la clave cambia con la búsqueda, la categoría o la vista, no al cobrar).
   - Migración 105 (fase 3.1, aplicada el 2026-10-04): índices para las 19 llaves foráneas sin índice. Los
     nuevos salen como "unused" en el linter hasta que haya tráfico; no borrarlos por eso.
+- **Identidad visual de SYMVORA (REGLA para todo el equipo y para Claude):** toda pantalla nueva o modificada sigue la
+  estética de Symvora; nadie introduce paletas propias (colores por categoría, tintes verde/ámbar/violeta/cian, degradados).
+  - **Colores:** azul Symvora `#1E3A8A`, negros (`#0A0A0A`, `#0F172A`) y blancos. Los colores de estado se usan solo para
+    estado: rojo para destructivo/error (`#B91C1C`), verde solo en el tono `money` y ámbar solo en avisos.
+  - **Botones:** siempre `SpecularActionButton` (`components/ui/specular-action-button.tsx`) o `Button`; **prohibido** pintar
+    botones a mano con `bg-emerald-…`, `bg-blue-500/10`, etc. Cada pantalla o ventana tiene **UN botón principal**
+    (`tone="principal"` o `"add"`): azul Symvora en claro y en oscuro; al pasar el cursor se llena de negro en claro y de blanco
+    en oscuro. Las demás opciones son `tone="neutral"`: blancas en claro y negras en oscuro, y al pasar el cursor se llenan
+    de negro en claro y de blanco en oscuro. El elegido se marca con anillo azul (blanco en oscuro), no con otro color.
+  - **Referencias:** «Agregar producto» en Productos y el selector de métodos del cobro del POS
+    (`features/pos/components/payment-method-picker.tsx`: Efectivo principal, los demás neutral).
+  - Un negocio con tema especial (Armada) cambia solo variables CSS (`[data-tema]` en `globals.css`), no los componentes.
+  - Antes de dar por hecho un cambio visual, revísalo en **claro y en oscuro**, en escritorio y en celular.
 - **Otras reglas:**
   - Sin Server Actions: las mutaciones van por el cliente de Supabase o por rutas API.
   - Rate limit durable en Postgres (`consumirRateLimit`); nunca un `Map` en memoria.
@@ -150,7 +163,7 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     equipo mal o página en caché, `110620` sin interacción a tiempo, `300xxx`/`600xxx` fallo genérico del reto.
   - **El modo sin conexión está RETIRADO.** No reintroducirlo; se hará con una app nativa. La PWA sigue
     siendo instalable: no borres `sw.ts`.
-  - **Tablet en horizontal = escritorio** (2026-11-27, `lib/viewport-tablet.ts` + `components/ajuste-tablet-horizontal.tsx`, solo en el panel y el login): una tablet táctil de lado corto ≥ 600 px y lado largo < 1024 en horizontal cambia el `viewport` a `width=1024` (el navegador escala). Lo aplica `components/ajuste-tablet-horizontal.tsx` (componente de cliente, `useLayoutEffect`; sin `<script>`). La landing y el catálogo público NO lo montan.
+  - **Tablet = escritorio en cualquier orientación** (2026-12-08, `lib/viewport-tablet.ts` + `components/ajuste-tablet-horizontal.tsx`, solo en el panel y el login): una tablet táctil con lado corto entre 500 y 1023 px cambia el `viewport` a `width=1024` con `initial-scale` = ancho visible / 1024 (el navegador escala para caber; en 8" el texto sale chico y se amplía con pellizco). Celulares y tablets con lado corto ≥ 1024 no se tocan. Antes solo horizontal; la vertical quedaba como celular estirado (decisión del dueño, 2026-12-08). Lo aplica `components/ajuste-tablet-horizontal.tsx` (componente de cliente, `useLayoutEffect`; sin `<script>`). La landing y el catálogo público NO lo montan.
   - CSS global: `html, body { overflow-x: clip }`. **No volver a `hidden`**: crea un segundo scroll.
 
 ## Módulos y piezas clave

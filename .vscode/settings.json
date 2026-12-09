@@ -1,0 +1,6 @@
+{
+  "git.autofetch": true,
+  "git.pruneOnFetch": true,
+  "git.pullTags": false,
+  "git.fetchOnPull": false
+}

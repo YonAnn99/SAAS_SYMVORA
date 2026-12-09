@@ -9,7 +9,7 @@
  * que no pueden usar nada de fuera de su cuerpo: ni constantes, ni imports, ni funciones de este archivo.
  */
 
-export type ModoViewport = "escritorio" | "celular" | "normal";
+export type ModoViewport = "escritorio" | "normal";
 
 export interface EntradaViewport {
   /** Pantalla táctil (`pointer: coarse` o puntos de contacto). */
@@ -23,17 +23,14 @@ export interface EntradaViewport {
 }
 
 /**
- * - Tablet táctil en HORIZONTAL (lado corto ≥ 500 px y < 1024) → "escritorio": se ve como una laptop.
- *   Las tablets de 8" (Samsung Tab A) miden ~530–600 px de lado corto en px CSS (por eso el mínimo es 500).
- * - Tablet táctil en VERTICAL → se ve como el CELULAR, del tamaño que sea: si su ancho llega a 768 px (iPad,
- *   tablets de 10") el diseño pasaría a tablas, así que se fija un ancho de 767 px ("celular") y el navegador
- *   lo amplía para llenar la pantalla. Las de ancho menor ya se ven como celular: "normal".
- * - Celular (lado corto < 500 px), equipos sin táctil y tablets con lado corto ≥ 1024 → "normal".
+ * Tablet táctil (lado corto entre 500 y 1023 px) → "escritorio" en CUALQUIER orientación: se ve como una
+ * laptop, con el diseño de 1024 px escalado para caber. Las tablets de 8" (~533 px de lado corto) también
+ * entran; el texto sale chico y se amplía con pellizco.
+ * Celular (lado corto < 500), equipos sin táctil y tablets con lado corto ≥ 1024 → "normal" (sin tocar).
  */
 export function viewportDeseado(e: EntradaViewport, ancho = 1024, ladoMinimo = 500): ModoViewport {
   if (!e.tactil || e.ladoCorto < ladoMinimo || e.ladoCorto >= ancho) return "normal";
-  if (e.horizontal) return "escritorio";
-  return e.ladoCorto >= 768 ? "celular" : "normal";
+  return "escritorio";
 }
 
 /**
@@ -53,17 +50,13 @@ export function aplicarViewport(decidir: (e: EntradaViewport, ancho: number) => 
   const tactil = (navigator.maxTouchPoints || 0) > 0 || window.matchMedia("(pointer: coarse)").matches;
   const horizontal = window.matchMedia("(orientation: landscape)").matches;
   const modo = decidir({ tactil, ladoCorto, ladoLargo, horizontal }, ancho);
-  // `initial-scale=1` con `width=1024` NO encoge la página: una tablet de 800 px muestra solo un pedazo del
-  // diseño de 1024 (cortado a la derecha, medido en una Samsung de 8"). La escala debe ser lo que cabe:
-  // ancho visible de la pantalla en su orientación actual / ancho del diseño, sin pasar de 1 (en "celular"
-  // sí puede pasar de 1: se amplía el diseño de 767 px para llenar la pantalla).
+  // La escala es lo que cabe: ancho visible de la pantalla (en su orientación actual) / 1024, sin pasar de 1.
+  // Con `initial-scale=1` y `width=1024` la página se cortaba a la derecha en una tablet de 8" (≈533 px).
   const visible = horizontal ? ladoLargo : ladoCorto;
-  const base = modo === "celular" ? 767 : ancho;
-  const escala = Math.floor((visible / base) * 1000) / 1000;
-  const fija = modo === "celular" ? escala : Math.min(1, escala);
+  const escala = Math.min(1, Math.floor((visible / ancho) * 1000) / 1000);
   const nuevo =
-    modo === "escritorio" || modo === "celular"
-      ? "width=" + base + ", initial-scale=" + fija + ", minimum-scale=" + fija + ", maximum-scale=5"
+    modo === "escritorio"
+      ? "width=" + ancho + ", initial-scale=" + escala + ", minimum-scale=" + escala + ", maximum-scale=5"
       : original;
   if (meta.getAttribute("content") !== nuevo) meta.setAttribute("content", nuevo);
 }

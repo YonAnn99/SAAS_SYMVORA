@@ -10,38 +10,34 @@ const tablet = (extra: Partial<EntradaViewport> = {}): EntradaViewport => ({
 });
 
 describe("viewportDeseado", () => {
-  it("tablet táctil de 960 px en horizontal → escritorio", () => {
+  it("tablet táctil en horizontal → escritorio", () => {
     expect(viewportDeseado(tablet())).toBe("escritorio");
   });
 
-  it("la misma tablet (600 px de lado corto) en vertical → normal: se ve como celular", () => {
-    expect(viewportDeseado(tablet({ horizontal: false }))).toBe("normal");
+  it("la misma tablet en vertical también → escritorio (ya no se ve como celular estirado)", () => {
+    expect(viewportDeseado(tablet({ horizontal: false }))).toBe("escritorio");
   });
 
-  it("tablet ancha en vertical (≥ 768 px) → celular (ancho 767 para no pasar a tablas)", () => {
-    expect(viewportDeseado(tablet({ ladoCorto: 820, ladoLargo: 1180, horizontal: false }))).toBe("celular");
+  it("tablet de 10\" en vertical (800 px de lado corto) → escritorio", () => {
+    expect(viewportDeseado(tablet({ ladoCorto: 800, ladoLargo: 1280, horizontal: false }))).toBe("escritorio");
+  });
+
+  it("tablet Samsung de 8\" (≈533×893 px CSS) → escritorio en vertical y en horizontal", () => {
+    expect(viewportDeseado(tablet({ ladoCorto: 533, ladoLargo: 893, horizontal: false }))).toBe("escritorio");
+    expect(viewportDeseado(tablet({ ladoCorto: 533, ladoLargo: 893, horizontal: true }))).toBe("escritorio");
   });
 
   it("tablet cuyo lado corto ya mide 1024 px o más → normal (no hace falta escalar)", () => {
-    expect(viewportDeseado(tablet({ ladoCorto: 1024, ladoLargo: 1366 }))).toBe("normal");
+    expect(viewportDeseado(tablet({ ladoCorto: 1024, ladoLargo: 1366, horizontal: false }))).toBe("normal");
   });
 
-  it("tablet Samsung de 8\" (≈533×893 px CSS): horizontal → escritorio, vertical → normal (celular)", () => {
-    expect(viewportDeseado(tablet({ ladoCorto: 533, ladoLargo: 893 }))).toBe("escritorio");
-    expect(viewportDeseado(tablet({ ladoCorto: 533, ladoLargo: 893, horizontal: false }))).toBe("normal");
-  });
-
-  it("celular en horizontal (lado corto < 500) → normal", () => {
+  it("celular (lado corto < 500) → normal, en horizontal y en vertical", () => {
     expect(viewportDeseado({ tactil: true, ladoCorto: 430, ladoLargo: 932, horizontal: true })).toBe("normal");
+    expect(viewportDeseado({ tactil: true, ladoCorto: 430, ladoLargo: 932, horizontal: false })).toBe("normal");
   });
 
   it("equipo sin táctil (laptop, monitor) → normal", () => {
     expect(viewportDeseado(tablet({ tactil: false }))).toBe("normal");
-  });
-
-  it("iOS y Android dan lo mismo con las mismas medidas", () => {
-    expect(viewportDeseado(tablet({ ladoCorto: 820, ladoLargo: 1180 }))).toBe("escritorio");
-    expect(viewportDeseado(tablet({ ladoCorto: 768, ladoLargo: 1000 }))).toBe("escritorio");
   });
 });
 
@@ -73,24 +69,26 @@ describe("aplicarViewport", () => {
     vi.unstubAllGlobals();
   });
 
-  it("una tablet en horizontal recibe width=1024 y guarda el original", () => {
+  it("tablet en horizontal: width=1024 y escala para caber en el lado largo", () => {
     const meta = aplicarCon({ ancho: 960, alto: 600, tactil: true, horizontal: true, contenidoInicial: "width=device-width, initial-scale=1" });
     expect(meta.attrs.content).toBe("width=1024, initial-scale=0.937, minimum-scale=0.937, maximum-scale=5");
     expect(meta.attrs["data-original"]).toBe("width=device-width, initial-scale=1");
   });
 
-  it("en vertical una tablet chica no se toca (ya se ve como celular)", () => {
-    const meta = aplicarCon({ ancho: 600, alto: 960, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
-    expect(meta.attrs.content).toBe("width=device-width, initial-scale=1");
+  it("tablet de 8\" en vertical (533 px de ancho): width=1024 y escala 0.52", () => {
+    const meta = aplicarCon({ ancho: 533, alto: 893, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
+    expect(meta.attrs.content).toBe("width=1024, initial-scale=0.52, minimum-scale=0.52, maximum-scale=5");
   });
 
-  it("en vertical una tablet ancha recibe width=767 ampliado a su pantalla", () => {
-    const meta = aplicarCon({ ancho: 820, alto: 1180, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
-    expect(meta.attrs.content).toBe("width=767, initial-scale=1.069, minimum-scale=1.069, maximum-scale=5");
+  it("tablet de 10\" en vertical (800 px de ancho): width=1024 y escala 0.781", () => {
+    const meta = aplicarCon({ ancho: 800, alto: 1280, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
+    expect(meta.attrs.content).toBe("width=1024, initial-scale=0.781, minimum-scale=0.781, maximum-scale=5");
   });
 
-  it("un celular en horizontal no se toca", () => {
-    const meta = aplicarCon({ ancho: 932, alto: 430, tactil: true, horizontal: true, contenidoInicial: "width=device-width, initial-scale=1" });
-    expect(meta.attrs.content).toBe("width=device-width, initial-scale=1");
+  it("un celular no se toca, en horizontal ni en vertical", () => {
+    const enHorizontal = aplicarCon({ ancho: 932, alto: 430, tactil: true, horizontal: true, contenidoInicial: "width=device-width, initial-scale=1" });
+    expect(enHorizontal.attrs.content).toBe("width=device-width, initial-scale=1");
+    const enVertical = aplicarCon({ ancho: 430, alto: 932, tactil: true, horizontal: false, contenidoInicial: "width=device-width, initial-scale=1" });
+    expect(enVertical.attrs.content).toBe("width=device-width, initial-scale=1");
   });
 });

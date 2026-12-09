@@ -15,7 +15,7 @@ import { DeslizarParaConfirmar } from "@/components/ui/deslizar-para-confirmar";
 import { useMoneda } from "@/hooks/use-moneda";
 import { cn } from "@/lib/utils";
 import { Split } from "lucide-react";
-import { PaymentMethodPicker, type PaymentMethodOption } from "./payment-method-picker";
+import { CLASE_METODO, PaymentMethodPicker, type PaymentMethodOption } from "./payment-method-picker";
 import {
   PagosDivididosPanel,
   SelectorTipoTarjeta,
@@ -141,14 +141,14 @@ export function CobroDialog({
               tarjetaLista={tarjetaLista}
               extra={
                 pagosDivididos?.disponible && totalNum > 0 && selectedPayment !== "TARJETA_TERMINAL" ? (
-                  <button
-                    type="button"
+                  <SpecularActionButton
+                    tone="neutral"
                     onClick={() => pagosDivididos.onActivar(true)}
-                    className="flex h-12 w-full items-center gap-2 rounded-xl border border-input px-3 text-sm font-medium transition-colors hover:bg-muted"
+                    className={CLASE_METODO}
                   >
                     <Split className="h-5 w-5 shrink-0" />
                     <span className="truncate">{t("pos.split.button")}</span>
-                  </button>
+                  </SpecularActionButton>
                 ) : null
               }
             />

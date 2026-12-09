@@ -1,0 +1,7 @@
+# Revisión obligatoria en lo sensible (ajusta el usuario de GitHub del dueño).
+supabase/migrations/          @YonAnn99
+src/app/api/conekta/          @YonAnn99
+src/features/payments/        @YonAnn99
+src/lib/supabase/             @YonAnn99
+CLAUDE.md                     @YonAnn99
+AGENTS.md                     @YonAnn99
