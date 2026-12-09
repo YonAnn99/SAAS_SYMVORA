@@ -209,7 +209,7 @@ export default function CustomersPage() {
             </button>
           )}
 
-          <Card>
+          <Card className="@container">
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="text-sm font-medium">
@@ -250,7 +250,7 @@ export default function CustomersPage() {
                   />
                 </div>
                 <div className="hidden overflow-x-auto md:block">
-                  <Table>
+                  <Table className="@max-3xl:[&_td]:px-1.5 @max-3xl:[&_th]:px-1.5">
                     <TableHeader>
                       <TableRow>
                         <TableHead className="text-xs uppercase tracking-wider">
@@ -259,7 +259,7 @@ export default function CustomersPage() {
                         <TableHead className="text-right text-xs uppercase tracking-wider">
                           {t("finances.balance")}
                         </TableHead>
-                        <TableHead className="text-right text-xs uppercase tracking-wider">
+                        <TableHead className="text-right text-xs uppercase tracking-wider @max-3xl:whitespace-normal">
                           {t("finances.creditLimit")}
                         </TableHead>
                         <TableHead className="text-right text-xs uppercase tracking-wider">
@@ -336,9 +336,10 @@ export default function CustomersPage() {
                                     disabled={emitiendo === c.id}
                                     onClick={() => void abrirTarjeta(c.id)}
                                     title={tarjeta ? t("customers.viewCard") : t("customers.createCardTitle")}
+                                    aria-label={tarjeta ? t("customers.viewCard") : t("customers.createCardTitle")}
                                   >
                                     <CreditCard className="h-3.5 w-3.5" />
-                                    <span className="hidden sm:inline">{tarjeta ? t("customers.card") : t("customers.createCard")}</span>
+                                    <span className="hidden @3xl:inline">{tarjeta ? t("customers.card") : t("customers.createCard")}</span>
                                   </Button>
                                 )}
                                 <Button
@@ -347,9 +348,10 @@ export default function CustomersPage() {
                                   className="h-7 gap-1 text-xs"
                                   onClick={() => setCuentaDe(c)}
                                   title={t("customers.statementTitle")}
+                                  aria-label={t("customers.statementTitle")}
                                 >
                                   <Receipt className="h-3.5 w-3.5" />
-                                  <span className="hidden sm:inline">{t("customers.statement")}</span>
+                                  <span className="hidden @3xl:inline">{t("customers.statement")}</span>
                                 </Button>
                                 <Button
                                   variant="ghost"

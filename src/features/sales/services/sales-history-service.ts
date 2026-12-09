@@ -26,6 +26,10 @@ export interface VentaEnHistorial {
   cajero_nombre: string | null;
   cliente_nombre: string | null;
   metodo_pago: string;
+  /** Cobro dividido (migración 162): «Mixto» en el historial. */
+  pago_mixto?: boolean;
+  /** Débito o crédito cuando se pagó con tarjeta (migración 162). */
+  tarjeta_tipo?: "DEBITO" | "CREDITO" | null;
   estado: string;
   total: number;
   origen: string | null;

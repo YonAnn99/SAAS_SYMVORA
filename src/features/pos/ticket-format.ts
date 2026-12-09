@@ -1,3 +1,4 @@
+import type { PagoTicket } from "./types/pos.types";
 import type { Moneda } from "@/lib/money";
 import { articulosDeLinea } from "@/lib/unidades";
 import type { CartItem } from "./types/pos.types";
@@ -139,9 +140,65 @@ export const PAYMENT_LABEL_KEY: Record<string, string> = {
   TRANSFERENCIA: "TRANSFER",
   CREDITO: "CREDIT",
   TARJETA_TERMINAL: "TERMINAL",
+  // Solo como grupo de reportes (cobro dividido): tarjeta con su tipo.
+  TARJETA_DEBITO: "CARD_DEBIT",
+  TARJETA_CREDITO: "CARD_CREDIT",
 };
 
 /** La clave i18n del metodo, con respaldo si llega uno desconocido. */
 export function clavePagoI18n(metodoPago: string): string {
   return `pos.paymentMethods.${PAYMENT_LABEL_KEY[metodoPago] ?? metodoPago}`;
+}
+
+/** Una fila del «Desglose de pago» del ticket. */
+export interface FilaDesglosePago {
+  etiqueta: string;
+  monto: number;
+  /** Folio o últimos 4 de la terminal, si se capturó. */
+  referencia?: string | null;
+}
+
+export interface DesglosePago {
+  filas: FilaDesglosePago[];
+  totalPagado: number;
+  /** Solo cuando hay efectivo y se entregó de más. */
+  cambio: number | null;
+}
+
+const ETIQUETA_TRAMO: Record<string, string> = {
+  EFECTIVO: "Efectivo",
+  TRANSFERENCIA: "Transferencia",
+  CREDITO: "Crédito / Fiado",
+  TARJETA_TERMINAL: "Tarjeta (terminal)",
+};
+
+function etiquetaTramo(p: PagoTicket): string {
+  if (p.metodo === "TARJETA") {
+    if (p.tarjetaTipo === "DEBITO") return "Tarjeta Débito";
+    if (p.tarjetaTipo === "CREDITO") return "Tarjeta Crédito";
+    return "Tarjeta";
+  }
+  return ETIQUETA_TRAMO[p.metodo] ?? p.metodo;
+}
+
+/**
+ * Desglose de pago del ticket (cobro dividido y tarjeta débito/crédito).
+ * Devuelve `null` si el ticket no trae tramos: ahí se imprime como siempre.
+ * El efectivo se muestra con lo que ENTREGÓ el cliente; el cambio sale solo de ahí.
+ */
+export function desglosePago(
+  pagos: readonly PagoTicket[] | null | undefined,
+  total: number
+): DesglosePago | null {
+  if (!pagos || pagos.length === 0) return null;
+  const redondear = (n: number) => Math.round((n + Number.EPSILON) * 100) / 100;
+  const filas = pagos.map((p) => ({
+    etiqueta: etiquetaTramo(p),
+    monto: p.metodo === "EFECTIVO" ? (p.recibido ?? p.monto) : p.monto,
+    referencia: p.referencia ?? null,
+  }));
+  const totalPagado = redondear(filas.reduce((s, f) => s + f.monto, 0));
+  const hayEfectivo = pagos.some((p) => p.metodo === "EFECTIVO");
+  const cambio = hayEfectivo && totalPagado > total ? redondear(totalPagado - total) : null;
+  return { filas, totalPagado, cambio };
 }

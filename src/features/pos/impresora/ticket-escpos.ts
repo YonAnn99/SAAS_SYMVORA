@@ -9,6 +9,7 @@ import type { Moneda } from "@/lib/money";
 import { abreviatura, formatearCantidad } from "@/lib/unidades";
 import {
   desgloseTicket,
+  desglosePago,
   fechaTicket,
   formatearImporte,
   marcaMonedaTicket,
@@ -133,7 +134,18 @@ export function ticketVentaEscPos({
     .linea(izquierdaDerecha(`Total ${marca}`, importe(receipt.total), Math.floor(cols / 2)))
     .grande(false).negritas(false);
 
-  if (muestraEfectivo(receipt.paymentMethod, receipt.montoRecibido)) {
+  const desglosePagos = desglosePago(receipt.pagos, receipt.total);
+  if (desglosePagos) {
+    t.negritas(true).linea("Desglose de pago").negritas(false);
+    for (const f of desglosePagos.filas) {
+      t.linea(izquierdaDerecha(`${f.etiqueta} ${marca}`, importe(f.monto), cols));
+      if (f.referencia) t.linea(`  Ref. ${f.referencia}`);
+    }
+    t.linea(izquierdaDerecha(`Total pagado ${marca}`, importe(desglosePagos.totalPagado), cols));
+    if (desglosePagos.cambio !== null) {
+      t.linea(izquierdaDerecha(`Cambio ${marca}`, importe(desglosePagos.cambio), cols));
+    }
+  } else if (muestraEfectivo(receipt.paymentMethod, receipt.montoRecibido)) {
     t.linea(izquierdaDerecha(`Efectivo ${marca}`, importe(receipt.montoRecibido ?? 0), cols));
     t.linea(izquierdaDerecha(`Cambio ${marca}`, importe(receipt.cambio ?? 0), cols));
   } else {

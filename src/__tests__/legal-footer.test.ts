@@ -150,7 +150,7 @@ describe("el pie queda pegado al fondo y el POS no desplaza la página", () => {
     for (const corte of alto.match(/h-\[calc\([^\]]+\]/g) ?? []) {
       expect(corte).toContain("var(--alto-avisos,0px)");
     }
-    expect(alto.match(/h-\[calc\(/g)).toHaveLength(6);
+    expect(alto.match(/h-\[calc\(/g)).toHaveLength(7);
   });
 
   it("las medidas que asume alto-panel.ts siguen siendo esas", () => {
@@ -187,5 +187,10 @@ describe("el pie queda pegado al fondo y el POS no desplaza la página", () => {
     expect(footer).toContain("hidden lg:block");
     expect(alto).toContain("h-[calc(100dvh-var(--alto-avisos,0px)-144px-env(safe-area-inset-bottom))]");
     expect(alto).toContain("md:h-[calc(100dvh-var(--alto-avisos,0px)-152px-env(safe-area-inset-bottom))]");
+  });
+
+  it("en pantalla baja (corto) el POS descuenta encabezado 44 + relleno 8 + dock 64 = 116 px", () => {
+    expect(alto).toContain("corto:h-[calc(100dvh-var(--alto-avisos,0px)-116px-env(safe-area-inset-bottom))]");
+    expect(header).toMatch(/<header className="[^"]*\bcorto:h-11\b/);
   });
 });

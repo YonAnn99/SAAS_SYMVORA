@@ -11,17 +11,21 @@ import {
   closeRegister,
   fetchActiveRegister,
   fetchMovements,
-  fetchVentasTotal,
+  fetchTotalesPorMetodo,
   getCurrentUserId,
   openRegister,
 } from "../services/cash-register-service";
 import { notifyCashRegisterChanged } from "./use-open-register";
 import type { ConceptoSalida } from "../conceptos";
+import { TOTALES_METODO_VACIOS, type TotalesMetodo } from "../totales-metodo";
 
 export interface CashRegisterHookState {
   activeRegister: Caja | null;
   movements: MovimientoCaja[];
+  /** Efectivo neto de ventas: lo único que suma al saldo esperado (mig. 163). */
   totalVentas: number;
+  /** Lo cobrado por método, para mostrarlo aparte en el corte. */
+  totalesMetodo: TotalesMetodo;
   totalEntradas: number;
   totalSalidas: number;
   saldoEsperado: number;
@@ -144,7 +148,8 @@ export function useCashRegister(
   const textosAbrir = useTextosAbrirCaja();
   const [activeRegister, setActiveRegister] = useState<Caja | null>(null);
   const [movements, setMovements] = useState<MovimientoCaja[]>([]);
-  const [totalVentas, setTotalVentas] = useState(0);
+  const [totalesMetodo, setTotalesMetodo] = useState<TotalesMetodo>(TOTALES_METODO_VACIOS);
+  const totalVentas = totalesMetodo.efectivo;
   const [loading, setLoading] = useState(true);
   const [showOpenDialog, setShowOpenDialog] = useState(false);
   const [showMovementDialog, setShowMovementDialog] = useState(false);
@@ -173,7 +178,7 @@ export function useCashRegister(
       if (register) {
         const [movementData, ventasTotal] = await Promise.all([
           fetchMovements(register.id),
-          fetchVentasTotal(
+          fetchTotalesPorMetodo(
             register.tenant_id,
             userId,
             register.fecha_apertura,
@@ -183,12 +188,12 @@ export function useCashRegister(
         if (id !== peticion.current) return;
         setActiveRegister(register);
         setMovements(movementData);
-        setTotalVentas(ventasTotal);
+        setTotalesMetodo(ventasTotal);
       } else {
         if (id !== peticion.current) return;
         setActiveRegister(null);
         setMovements([]);
-        setTotalVentas(0);
+        setTotalesMetodo(TOTALES_METODO_VACIOS);
       }
     } finally {
       if (id === peticion.current) setLoading(false);
@@ -267,6 +272,7 @@ export function useCashRegister(
         saldoEsperado,
         saldoReal,
         notasCierre: notasCierre || null,
+        totalesMetodo,
       });
       await logActivity({
         action: "UPDATE",
@@ -288,17 +294,18 @@ export function useCashRegister(
 
       setActiveRegister(null);
       setMovements([]);
-      setTotalVentas(0);
+      setTotalesMetodo(TOTALES_METODO_VACIOS);
       setShowCloseDialog(false);
       notifyCashRegisterChanged();
     },
-    [activeRegister, totalVentas, totalEntradas, totalSalidas, saldoEsperado]
+    [activeRegister, totalVentas, totalesMetodo, totalEntradas, totalSalidas, saldoEsperado]
   );
 
   return {
     activeRegister,
     movements,
     totalVentas,
+    totalesMetodo,
     totalEntradas,
     totalSalidas,
     saldoEsperado,

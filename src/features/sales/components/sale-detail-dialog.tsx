@@ -26,6 +26,7 @@ import { Button } from "@/components/ui/button";
 import { SpecularActionButton } from "@/components/ui/specular-action-button";
 import { TicketReceipt } from "@/features/pos/components/ticket-receipt";
 import { clavePagoI18n, numeroOperacion } from "@/features/pos/ticket-format";
+import { claveMetodoVenta } from "@/features/sales/metodo-venta";
 import { useMoneda } from "@/hooks/use-moneda";
 import { logActivity } from "@/lib/supabase/activity-logger";
 import { useSaleDetail } from "../hooks/use-sales-history";
@@ -78,6 +79,7 @@ export function SaleDetailDialog({
     ? {
         estado: venta.estado,
         metodo_pago: venta.metodo_pago,
+        pago_mixto: venta.pago_mixto,
         facturada: venta.facturada,
         pagada_con_terminal: venta.pagada_con_terminal,
       }
@@ -169,10 +171,28 @@ export function SaleDetailDialog({
                 <div>
                   <span className="text-muted-foreground">{t("reports.sale.paymentMethod")}</span>
                   <p className="font-medium">
-                    {t(clavePagoI18n(venta.metodo_pago))}
+                    {t(claveMetodoVenta({ ...venta, tarjeta_tipo: venta.pagos?.[0]?.tarjeta_tipo ?? null }))}
                   </p>
                 </div>
               </div>
+
+              {/* Cobro dividido o tarjeta débito/crédito (162): una fila por tramo. */}
+              {(venta.pagos?.length ?? 0) > 0 && (venta.pago_mixto || venta.pagos?.some((p) => p.tarjeta_tipo)) && (
+                <div className="rounded-lg border px-3 py-2 text-xs" data-testid="detalle-pagos">
+                  <p className="mb-1 font-semibold">{t("reports.sale.paymentBreakdown")}</p>
+                  {(venta.pagos ?? []).map((p, i) => (
+                    <div key={i} className="flex justify-between gap-2">
+                      <span>
+                        {p.metodo_pago === "TARJETA" && p.tarjeta_tipo
+                          ? t(p.tarjeta_tipo === "DEBITO" ? "pos.card.debitLong" : "pos.card.creditLong")
+                          : t(clavePagoI18n(p.metodo_pago))}
+                        {p.referencia ? ` · ${p.referencia}` : ""}
+                      </span>
+                      <span className="font-mono">{formatear(Number(p.monto))}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
 
               {/* Venta cancelada (137): quién, cuándo, por qué y, si se corrigió, cuál la reemplaza. */}
               {venta.estado === "CANCELADA" && (

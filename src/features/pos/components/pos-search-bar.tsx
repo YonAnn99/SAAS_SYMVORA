@@ -15,6 +15,8 @@ import { BotonEscanear } from "@/components/escaner/boton-escanear";
 import type { ResultadoEscaneo } from "@/components/escaner/escaner-camara";
 import { cn } from "@/lib/utils";
 import { PosAjustesHoja } from "./pos-ajustes-hoja";
+import { PosVistaSelector } from "./pos-vista-selector";
+import type { VistaCatalogo } from "../vista-catalogo";
 
 /** Valor del desplegable cuando no hay lista elegida: precios normales. */
 export const SIN_LISTA = "none";
@@ -43,6 +45,9 @@ interface PosSearchBarProps {
   favoritosCount?: number;
   viewMode: PosViewMode;
   onViewModeChange: (mode: PosViewMode) => void;
+  /** Cuadrícula/lista y tamaño del catálogo. */
+  vista: VistaCatalogo;
+  onVistaChange: (cambio: Partial<VistaCatalogo>) => void;
   priceLists: OpcionListaPrecios[];
   /** `SIN_LISTA` o el id de la lista elegida. */
   selectedPriceList: string;
@@ -65,6 +70,8 @@ export function PosSearchBar({
   favoritosCount = 0,
   viewMode,
   onViewModeChange,
+  vista,
+  onVistaChange,
   priceLists,
   selectedPriceList,
   onPriceListChange,
@@ -97,8 +104,8 @@ export function PosSearchBar({
     // lista de precios, vista y "Agregar articulo" suma ~950 px; en una
     // pantalla de 1280 px la columna de productos tiene ~670 y, sin partirse,
     // el buscador quedaba reducido a la lupa y el carrito salia de la pantalla.
-    <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2 sm:gap-3 animate-fade-in-up stagger-1">
-      <div className="flex items-center gap-2 sm:contents">
+    <div className="flex flex-col sm:flex-row sm:flex-wrap corto:flex-col corto:flex-nowrap items-stretch sm:items-center corto:items-stretch gap-2 sm:gap-3 corto:gap-2 animate-fade-in-up stagger-1">
+      <div className="flex items-center gap-2 sm:contents corto:flex">
         <div className="relative flex-1 min-w-0 sm:min-w-[12rem] max-w-md">
           <Search className="absolute left-3.5 sm:left-2.5 top-1/2 h-4 w-4 sm:h-3.5 sm:w-3.5 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -137,7 +144,7 @@ export function PosSearchBar({
           type="button"
           onClick={() => setAjustesAbiertos(true)}
           aria-label={t("pos.bar.counterSettings")}
-          className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground sm:hidden"
+          className="relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-border bg-card text-foreground sm:hidden corto:flex"
         >
           <SlidersHorizontal className="h-5 w-5" />
           {listaActiva && (
@@ -147,7 +154,7 @@ export function PosSearchBar({
       </div>
 
       {(sucursalNombre || listaActiva) && (
-        <p className="text-xs text-muted-foreground sm:hidden">
+        <p className="text-xs text-muted-foreground sm:hidden corto:block">
           {sucursalNombre && (
             <>
               {t("pos.bar.branch")} <strong className="font-semibold text-foreground">{sucursalNombre}</strong>
@@ -163,7 +170,7 @@ export function PosSearchBar({
       )}
 
       {showCategorySelect && (
-        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:hidden [&::-webkit-scrollbar]:hidden">
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:hidden corto:flex [&::-webkit-scrollbar]:hidden">
           <button type="button" className={chip(selectedCategory === "all")} onClick={() => onCategoryChange("all")}>
             {t("pos.bar.all")}
           </button>
@@ -199,9 +206,11 @@ export function PosSearchBar({
         onPriceListChange={onPriceListChange}
         viewMode={viewMode}
         onViewModeChange={onViewModeChange}
+        vista={vista}
+        onVistaChange={onVistaChange}
       />
 
-      <div className="hidden sm:contents">
+      <div className="hidden sm:contents corto:hidden">
       {sucursalSlot}
       {showCategorySelect && (
         <Select
@@ -308,6 +317,7 @@ export function PosSearchBar({
           <span className="hidden md:inline">{t("pos.bar.unbundled")}</span>
         </button>
       </div>
+      <PosVistaSelector vista={vista} onVistaChange={onVistaChange} />
       </div>
     </div>
   );

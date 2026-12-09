@@ -2,14 +2,14 @@
 
 import { useMoneda } from "@/hooks/use-moneda";
 
-import { Fragment, memo, useState, type ReactNode } from "react";
+import { memo, useMemo, useState, type ReactNode } from "react";
 import { textoContenido } from "@/lib/unidades";
 import { useTranslations } from "next-intl";
 import { useModulos } from "@/hooks/use-modulos";
 import Image from "next/image";
 import { Archive, ChevronRight, Layers, Package, Pencil, Plus } from "lucide-react";
 import { BarraScrollSuperior } from "@/components/ui/barra-scroll-superior";
-import { BotonEliminar } from "@/components/ui/boton-eliminar";
+import { BotonEliminarLigero } from "@/components/ui/boton-eliminar";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { SpecularActionButton } from "@/components/ui/specular-action-button";
@@ -44,6 +44,7 @@ import { rangoDePrecio, resumenConVariantes } from "@/features/inventory/resumen
 import { ProductSwipeList } from "./product-swipe-list";
 import { useEsTabla } from "@/hooks/use-es-movil";
 import { useListaPorPartes } from "@/hooks/use-lista-por-partes";
+import { useVentanaFilas } from "@/hooks/use-ventana-filas";
 
 interface ProductsTableProps {
   products: Producto[];
@@ -148,7 +149,17 @@ export const ProductsTable = memo(function ProductsTable({
   );
   // Solo se monta la vista que se ve: con `md:hidden` se montaban las dos.
   const esTabla = useEsTabla();
-  const productosPintados = hayMas ? filteredProducts.slice(0, visibles) : filteredProducts;
+  const productosPintados = useMemo(
+    () => (hayMas ? filteredProducts.slice(0, visibles) : filteredProducts),
+    [filteredProducts, hayMas, visibles]
+  );
+  // De esos, solo se montan las cercanas a la pantalla: con cientos de filas
+  // montadas, desplazar la tabla de lado iba a ~3 cuadros por segundo.
+  const idsPintados = useMemo(() => productosPintados.map((p) => p.id), [productosPintados]);
+  const { ventana, medir, inicioRef } = useVentanaFilas(idsPintados, esTabla);
+  const productosVentana = esTabla
+    ? productosPintados.slice(ventana.desde, ventana.hasta)
+    : productosPintados;
   const botonMas = (
     <Button variant="outline" size="sm" className="h-8 text-xs" onClick={mostrarMas}>
       {t("products.table.showMore", { count: restantes })}
@@ -196,7 +207,7 @@ export const ProductsTable = memo(function ProductsTable({
   const algunosVisibles = visiblesMarcados > 0 && !todosVisibles;
 
   return (
-    <Card className="animate-fade-in-up stagger-3">
+    <Card className="@container animate-fade-in-up stagger-3">
       <CardHeader className="pb-3">
         <div className="flex items-center justify-between gap-3">
           <CardTitle className="text-sm font-medium">
@@ -296,7 +307,7 @@ export const ProductsTable = memo(function ProductsTable({
           )}
           {esTabla && (
           <BarraScrollSuperior className="hidden md:block">
-            <Table>
+            <Table className="@max-3xl:[&_td]:px-1 @max-3xl:[&_th]:px-1">
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8 pr-0">
@@ -310,19 +321,19 @@ export const ProductsTable = memo(function ProductsTable({
                   <TableHead className="text-xs uppercase tracking-wider">
                     {t("products.name")}
                   </TableHead>
-                  <TableHead className="text-xs uppercase tracking-wider">
+                  <TableHead className="text-xs uppercase tracking-wider @max-3xl:hidden">
                     {t("products.description")}
                   </TableHead>
-                  <TableHead className="text-xs uppercase tracking-wider">
+                  <TableHead className="text-xs uppercase tracking-wider @max-3xl:hidden">
                     {t("products.barcode")}
                   </TableHead>
-                  <TableHead className="text-xs uppercase tracking-wider">
+                  <TableHead className="text-xs uppercase tracking-wider @max-3xl:hidden">
                     {t("products.unit")}
                   </TableHead>
                   <TableHead className="text-right text-xs uppercase tracking-wider">
                     {t("products.salePrice")}
                   </TableHead>
-                  <TableHead className="text-right text-xs uppercase tracking-wider">
+                  <TableHead className="text-right text-xs uppercase tracking-wider @max-3xl:hidden">
                     {t("products.margin")}
                   </TableHead>
                   <TableHead className="text-right text-xs uppercase tracking-wider">
@@ -336,8 +347,12 @@ export const ProductsTable = memo(function ProductsTable({
                   </TableHead>
                 </TableRow>
               </TableHeader>
-              <TableBody>
-                {productosPintados.map((product) => {
+              <TableBody ref={inicioRef}>
+                <TableRow aria-hidden="true" className="border-0 hover:bg-transparent" style={{ height: ventana.altoArriba }}>
+                  <TableCell colSpan={10} className="p-0" />
+                </TableRow>
+              </TableBody>
+                {productosVentana.map((product) => {
                   const savingRow = guardando.has(product.id);
                   const celda = (campo: CampoInline) => ({
                     canEdit,
@@ -357,7 +372,7 @@ export const ProductsTable = memo(function ProductsTable({
                   const idPanel = `variantes-${product.id}`;
 
                   return (
-                  <Fragment key={product.id}>
+                  <TableBody key={product.id} ref={medir} data-id={product.id}>
                   <TableRow
                     data-state={seleccionados.has(product.id) ? "selected" : undefined}
                   >
@@ -368,8 +383,8 @@ export const ProductsTable = memo(function ProductsTable({
                         aria-label={`Seleccionar ${product.nombre}`}
                       />
                     </TableCell>
-                    <TableCell className="font-medium text-sm">
-                      <div className="flex items-center gap-2.5">
+                    <TableCell className="max-w-[140px] font-medium text-sm @3xl:max-w-[320px] @6xl:max-w-[460px]">
+                      <div className="flex items-center gap-2.5 @max-3xl:gap-1.5">
                         {/* Con variantes: la flechita las despliega debajo. */}
                         {variantes.length > 0 ? (
                           <button
@@ -403,7 +418,7 @@ export const ProductsTable = memo(function ProductsTable({
                         {/* La miniatura queda FUERA del area editable: solo el
                             texto entra en edicion. */}
                         <EditableTextCell {...celda("nombre")} className="min-w-0 flex-1">
-                          <span className="block truncate">{product.nombre}</span>
+                          <span className="block truncate" title={product.nombre}>{product.nombre}</span>
                         </EditableTextCell>
                         {variantes.length > 0 && (
                           <button
@@ -419,7 +434,7 @@ export const ProductsTable = memo(function ProductsTable({
                     </TableCell>
                     {/* Descripcion: solo lectura (se cambia en Editar). Una
                         linea; el texto completo sale al pasar el cursor. */}
-                    <TableCell className="max-w-[220px] text-sm text-muted-foreground">
+                    <TableCell className="max-w-[220px] text-sm text-muted-foreground @max-3xl:hidden">
                       {product.descripcion?.trim() ? (
                         <span className="block truncate" title={product.descripcion}>
                           {product.descripcion}
@@ -431,10 +446,10 @@ export const ProductsTable = memo(function ProductsTable({
                     {/* Codigo de barras NO es editable desde aqui: identifica
                         al producto y un clic accidental lo dejaria sin
                         escanear. Se cambia desde el boton Editar. */}
-                    <TableCell className="text-sm font-mono text-muted-foreground">
+                    <TableCell className="text-sm font-mono text-muted-foreground @max-3xl:hidden">
                       {product.codigo_barras || "-"}
                     </TableCell>
-                    <TableCell className="text-sm">
+                    <TableCell className="text-sm @max-3xl:hidden">
                       <EditableSelectCell
                         canEdit={canEdit}
                         saving={savingRow}
@@ -472,7 +487,7 @@ export const ProductsTable = memo(function ProductsTable({
                     {/* Margen y Estado no se editan porque NO SON COLUMNAS: se
                         calculan a partir del precio, el costo y el stock
                         minimo, y se recalculan solos al editar los de al lado. */}
-                    <TableCell className="text-right text-sm font-mono">
+                    <TableCell className="text-right text-sm font-mono @max-3xl:hidden">
                       {resumen ? (
                         <span className="text-muted-foreground">—</span>
                       ) : (
@@ -505,7 +520,7 @@ export const ProductsTable = memo(function ProductsTable({
                       <StockBadge product={product} estado={resumen?.estado} />
                     </TableCell>
                     <TableCell className="text-right">
-                      <div className="flex items-center justify-end gap-1">
+                      <div className="flex items-center justify-end gap-1 @max-3xl:gap-0.5">
                         <FavoriteButton
                           esFavorito={favoritos.has(product.id)}
                           onToggle={() => onToggleFavorito(product)}
@@ -532,8 +547,8 @@ export const ProductsTable = memo(function ProductsTable({
                           className="h-7 text-xs"
                           onClick={() => onEdit(product)}
                         >
-                          <Pencil className="h-3 w-3 mr-1" />
-                          {t("common.edit")}
+                          <Pencil className="h-3 w-3 mr-1 @max-4xl:mr-0" />
+                          <span className="@max-4xl:sr-only">{t("common.edit")}</span>
                         </Button>
                         {canEdit && onArchive && (
                           <Button
@@ -548,8 +563,8 @@ export const ProductsTable = memo(function ProductsTable({
                           </Button>
                         )}
                         {/* Mantener presionado = confirmar: ya no abre el
-                            dialogo "¿Seguro?" (ver `BotonEliminar`). */}
-                        <BotonEliminar
+                            dialogo "¿Seguro?" (ver `BotonEliminarLigero`). */}
+                        <BotonEliminarLigero
                           nombre={product.nombre}
                           detalle={t("products.table.cannotUndo")}
                           onEliminar={async () => {
@@ -590,7 +605,7 @@ export const ProductsTable = memo(function ProductsTable({
                           <AtributosVariante variant={v} vacio="Sin atributos" />
                         </div>
                       </CeldaPlegable>
-                      <CeldaPlegable abierta={abierto} className="max-w-[220px] text-[13px] text-muted-foreground">
+                      <CeldaPlegable abierta={abierto} celda="@max-3xl:hidden" className="max-w-[220px] text-[13px] text-muted-foreground">
                         {v.descripcion?.trim() ? (
                           <span className="block truncate" title={v.descripcion}>
                             {v.descripcion}
@@ -599,13 +614,14 @@ export const ProductsTable = memo(function ProductsTable({
                           <span className="text-muted-foreground/50">—</span>
                         )}
                       </CeldaPlegable>
-                      <CeldaPlegable abierta={abierto} className="text-[13px] font-mono text-muted-foreground">
+                      <CeldaPlegable abierta={abierto} celda="@max-3xl:hidden" className="text-[13px] font-mono text-muted-foreground">
                         {v.codigo_barras || "-"}
                       </CeldaPlegable>
                       {/* La suya si la tiene (migracion 104); si no, la del
                           producto, en gris. Se cambia en "Editar" de la variante. */}
                       <CeldaPlegable
                         abierta={abierto}
+                        celda="@max-3xl:hidden"
                         className={`text-[13px] ${v.unidad_medida ? "" : "text-muted-foreground"}`}
                       >
                         {t(`products.units.${v.unidad_medida ?? product.unidad_medida}`)}
@@ -622,7 +638,7 @@ export const ProductsTable = memo(function ProductsTable({
                           {formatear(v.precio_venta)}
                         </EditableTextCell>
                       </CeldaPlegable>
-                      <CeldaPlegable abierta={abierto} className="text-right text-[13px] font-mono">
+                      <CeldaPlegable abierta={abierto} celda="@max-3xl:hidden" className="text-right text-[13px] font-mono">
                         <ProductMarginCell
                           product={{ precio_venta: v.precio_venta, costo_compra: v.costo_compra }}
                         />
@@ -655,8 +671,8 @@ export const ProductsTable = memo(function ProductsTable({
                             className="h-7 text-xs"
                             onClick={() => onEditVariante?.(v)}
                           >
-                            <Pencil className="h-3 w-3 mr-1" />
-                            {t("common.edit")}
+                            <Pencil className="h-3 w-3 mr-1 @max-4xl:mr-0" />
+                            <span className="@max-4xl:sr-only">{t("common.edit")}</span>
                           </Button>
                           {canEdit && onArchiveVariante && (
                             <Button
@@ -670,7 +686,7 @@ export const ProductsTable = memo(function ProductsTable({
                               <Archive className="h-3.5 w-3.5" />
                             </Button>
                           )}
-                          <BotonEliminar
+                          <BotonEliminarLigero
                             nombre={t("products.table.theVariant", { nombre: etiquetaAtributos(v) || product.nombre })}
                             detalle={t("products.table.cannotUndo")}
                             onEliminar={async () => {
@@ -703,9 +719,13 @@ export const ProductsTable = memo(function ProductsTable({
                       </CeldaPlegable>
                     </TableRow>
                   )}
-                  </Fragment>
+                  </TableBody>
                   );
                 })}
+              <TableBody>
+                <TableRow aria-hidden="true" className="border-0 hover:bg-transparent" style={{ height: ventana.altoAbajo }}>
+                  <TableCell colSpan={10} className="p-0" />
+                </TableRow>
                 {hayMas && (
                   <TableRow ref={centinela} className="hover:bg-transparent">
                     <TableCell colSpan={10} className="py-4 text-center">
@@ -739,16 +759,19 @@ export const ProductsTable = memo(function ProductsTable({
 function CeldaPlegable({
   abierta,
   className,
+  celda,
   colSpan,
   children,
 }: {
   abierta: boolean;
   className?: string;
+  /** Clases de la celda misma (p. ej. ocultarla en contenedores angostos). */
+  celda?: string;
   colSpan?: number;
   children?: ReactNode;
 }) {
   return (
-    <TableCell className="p-0 align-middle" colSpan={colSpan}>
+    <TableCell className={`p-0 align-middle ${celda ?? ""}`} colSpan={colSpan}>
       <div
         style={{
           display: "grid",

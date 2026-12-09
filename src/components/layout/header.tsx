@@ -72,7 +72,7 @@ export function Header({ onSearchOpen }: HeaderProps) {
   // el color de la barra (lo que queda detrás de la esquina) hacia dentro del
   // header. Aquí nada pasa por debajo, así que el blur no aportaba nada.
   return (
-    <header className="flex h-16 items-center justify-between bg-gradient-to-r from-card to-card/50 px-4 md:px-6 backdrop-blur-sm lg:rounded-tl-[28px] lg:backdrop-blur-none">
+    <header className="flex h-16 corto:h-11 items-center justify-between bg-gradient-to-r from-card to-card/50 px-4 md:px-6 backdrop-blur-sm lg:rounded-tl-[28px] lg:backdrop-blur-none">
       <div className="flex items-center gap-4">
         {/* Celular y tablet: solo el logo de SYMVORA, sin la palabra, para no
             saturar el header. El nombre del módulo ya lo

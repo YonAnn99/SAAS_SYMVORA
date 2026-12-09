@@ -1,5 +1,6 @@
 "use client";
 
+import { agruparPorMetodo } from "@/lib/agrupar-por-metodo";
 import { useState, useEffect, useCallback } from "react";
 import { useLocale, useTranslations } from "next-intl";
 // Con idioma (`/es/...`): `next/link` con "/products" pasaba dos veces por el
@@ -35,6 +36,8 @@ const METODO_A_CLAVE: Record<string, string> = {
   TARJETA: "CARD",
   TRANSFERENCIA: "TRANSFER",
   CREDITO: "CREDIT",
+  TARJETA_DEBITO: "CARD_DEBIT",
+  TARJETA_CREDITO: "CARD_CREDIT",
 };
 
 interface DashboardStats {
@@ -106,7 +109,7 @@ export default function DashboardPage() {
     // hecho imposible, porque esa tabla no tiene la columna.
     let qMes = supabase
       .from("ventas")
-      .select("id, total, metodo_pago, fecha_venta, estado, cliente_id")
+      .select("id, total, metodo_pago, fecha_venta, estado, cliente_id, venta_pagos(metodo_pago, tarjeta_tipo, monto)")
       .eq("tenant_id", tenantId)
       .gte("fecha_venta", firstDayOfMonth.toISOString())
       .eq("estado", "COMPLETADA");
@@ -199,11 +202,7 @@ export default function DashboardPage() {
           .reduce((sum, v) => sum + v.total, 0),
       }));
 
-      const metodosPagoMap = ventas.reduce((acc, v) => {
-        const metodo = v.metodo_pago;
-        acc[metodo] = (acc[metodo] || 0) + v.total;
-        return acc;
-      }, {} as Record<string, number>);
+      const metodosPagoMap = agruparPorMetodo(ventas);
 
       // `name` = el metodo tal cual (EFECTIVO, TARJETA…); se traduce al pintar.
       const metodosPago = Object.entries(metodosPagoMap).map(([name, value]) => ({ name, value }));

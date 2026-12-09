@@ -69,7 +69,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             menú se funde con él (ver `.nav-pestana` en globals.css). */}
         <div className="flex h-[calc(100dvh-var(--alto-avisos,0px))] overflow-hidden lg:bg-[var(--nav-bg)]">
           <Sidebar collapsed={sidebarCollapsed} onCollapsedChange={setSidebarCollapsed} />
-          <div className="flex flex-1 flex-col overflow-hidden bg-background lg:rounded-l-[28px]">
+          <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-background lg:rounded-l-[28px]">
             <Header onSearchOpen={() => setSearchOpen(true)} />
             {/*
               El pie va DENTRO de `main` (el único elemento que hace scroll en
@@ -87,8 +87,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
                 (su `mt-6` ya lo separa del contenido). En celular y tablet el
                 relleno deja libre el hueco del dock (pegado abajo) para que no
                 tape el final de la pantalla. Ver `alto-panel.ts`. */}
-            <main className="flex flex-1 flex-col overflow-y-auto px-4 pt-4 pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 lg:pb-0">
-              <div className="flex-1">{children}</div>
+            <main className="flex flex-1 flex-col overflow-y-auto px-4 pt-4 pb-[calc(4rem+env(safe-area-inset-bottom))] md:px-6 md:pt-6 corto:pt-2 lg:pb-0">
+              <div className="min-w-0 flex-1">{children}</div>
               <LegalFooter />
             </main>
           </div>

@@ -18,20 +18,13 @@ import { variantesVisiblesEnFavoritos } from "../favoritos-pos";
 import { seVendeComoGeneral } from "@/features/sucursales/stock";
 import { textoContenido } from "@/lib/unidades";
 import { useListaPorPartes } from "@/hooks/use-lista-por-partes";
+import { clasesCuadricula, densidadLista, type DisposicionCatalogo, type TamanoCatalogo } from "../vista-catalogo";
+import { FilaProductoLista } from "./fila-producto-lista";
 
 /**
  * Las columnas se calculan sobre el ancho REAL del contenedor (`@container`),
  * no sobre el del viewport.
  */
-// Celular (contenedor de menos de 28rem): 2 columnas fijas. Con
-// `minmax(150px,1fr)` en ~330 px no cabian dos y caia a UNA columna con foto
-// enorme: un producto por pantalla (rediseño del 2026-10-06).
-const GRID_CLASSES = [
-  "grid gap-3 grid-cols-2",
-  "@md:gap-2 @md:grid-cols-[repeat(auto-fill,minmax(150px,1fr))]",
-  "@3xl:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]",
-  "@5xl:grid-cols-[repeat(auto-fill,minmax(220px,1fr))]",
-].join(" ");
 
 export function getProductFamilyColor(productId: string) {
   let hash = 0;
@@ -87,6 +80,9 @@ interface ProductGridProps {
   loading: boolean;
   hasSearch: boolean;
   viewMode?: PosViewMode;
+  /** Cuadrícula o lista, y su tamaño (`vista-catalogo.ts`). */
+  disposicion?: DisposicionCatalogo;
+  tamano?: TamanoCatalogo;
   isFavoritesFilter?: boolean;
   /** `origen`: la foto de la tarjeta tocada, de donde sale la animacion al carrito. */
   onAddProduct: (product: Producto, origen?: HTMLElement | null) => void;
@@ -107,7 +103,9 @@ interface ProductGridProps {
 
 /** La foto de la tarjeta tocada (`data-foto-pos`): de ahi despega el vuelo al carrito. */
 function fotoDe(e: MouseEvent<HTMLElement>): HTMLElement | null {
-  return e.currentTarget.querySelector<HTMLElement>("[data-foto-pos]");
+  return e.currentTarget.matches("[data-foto-pos]")
+    ? e.currentTarget
+    : e.currentTarget.querySelector<HTMLElement>("[data-foto-pos]");
 }
 
 /** "×2", "×0.75": lo que ya va en el carrito, sobre la foto. */
@@ -148,6 +146,8 @@ export function ProductGrid({
   loading,
   hasSearch,
   viewMode = "grouped",
+  disposicion = "grid",
+  tamano = "normal",
   isFavoritesFilter = false,
   onAddProduct,
   onAddVariant,
@@ -239,7 +239,7 @@ export function ProductGrid({
   // La clave cambia con la búsqueda, la categoría o la vista (otra lista), no
   // al cobrar ni al refrescar existencias (mismos productos): ahí se conserva
   // el lugar.
-  const claveLista = `${viewMode}|${products.length}|${products[0]?.id ?? ""}|${products[products.length - 1]?.id ?? ""}`;
+  const claveLista = `${viewMode}|${disposicion}|${products.length}|${products[0]?.id ?? ""}|${products[products.length - 1]?.id ?? ""}`;
   const { visibles, hayMas, restantes, mostrarMas, centinela } = useListaPorPartes(
     gridItems.length,
     claveLista
@@ -282,7 +282,7 @@ export function ProductGrid({
           )}
         </div>
       ) : (
-        <div className={GRID_CLASSES}>
+        <div className={disposicion === "list" ? cn("flex flex-col", densidadLista(tamano).contenedor) : clasesCuadricula(tamano)}>
           {itemsPintados.map((item, index) => {
             if (item.kind === "family-header") {
               return (
@@ -316,6 +316,119 @@ export function ProductGrid({
                   </span>
                   <span className="h-px flex-1 bg-border" aria-hidden="true" />
                 </div>
+              );
+            }
+
+            if (disposicion === "list") {
+              const etiquetaAgregar = t("pos.vista.addToCart");
+              const insignia = (estado: "servicio" | "agotado" | "bajo" | "ok", stock: number | null) =>
+                estado === "servicio" ? (
+                  <Badge variant="outline" className="text-[10px] px-1.5 py-0">
+                    {t("pos.grid.service")}
+                  </Badge>
+                ) : estado === "agotado" || estado === "bajo" ? (
+                  <Badge variant="destructive" className="text-[10px] px-1.5 py-0">
+                    {stock === null ? t("products.lowStock") : estado === "agotado" ? t("pos.grid.soldOut") : t("pos.grid.available", { stock })}
+                  </Badge>
+                ) : (
+                  <Badge
+                    variant="secondary"
+                    className="text-[10px] px-1.5 py-0 bg-[#EDF3EC] text-[#346538] dark:bg-[#346538]/20 dark:text-[#7BC67E]"
+                  >
+                    {stock === null ? "OK" : t("pos.grid.available", { stock })}
+                  </Badge>
+                );
+
+              if (item.kind === "variant") {
+                const stock = Number(item.variant.stock_actual);
+                const servicio = Boolean(item.product.es_servicio);
+                const agotado = !servicio && stock <= 0;
+                const precioEfectivo = precioDe
+                  ? precioDe(item.product, item.variant)
+                  : variantPrice(item.variant, item.product);
+                return (
+                  <FilaProductoLista
+                    key={item.key}
+                    tamano={tamano}
+                    nombre={item.product.nombre}
+                    detalle={variantLabel(item.variant)}
+                    categoria={item.product.categoria}
+                    codigo={item.variant.codigo_barras || item.product.sku || item.product.codigo_barras}
+                    imagen={item.variant.imagen_url || item.product.imagen_url}
+                    precio={formatear(precioEfectivo)}
+                    estado={insignia(
+                      servicio ? "servicio" : agotado ? "agotado" : stock <= item.product.stock_minimo ? "bajo" : "ok",
+                      servicio ? null : stock
+                    )}
+                    enCarrito={enCarrito?.porVariante[item.variant.id]}
+                    bordeFamilia={item.familyColor.border}
+                    etiquetaAgregar={etiquetaAgregar}
+                    onClick={(e) => {
+                      if (agotado) {
+                        toast.error(t("pos.grid.variantSoldOut", { variante: variantLabel(item.variant) }));
+                        return;
+                      }
+                      if (onAddVariant) onAddVariant(item.product, item.variant, fotoDe(e));
+                      else onAddProduct(item.product, fotoDe(e));
+                    }}
+                  />
+                );
+              }
+
+              if (item.kind === "product-general") {
+                const precioEfectivo = precioDe ? precioDe(item.product, null) : Number(item.product.precio_venta);
+                return (
+                  <FilaProductoLista
+                    key={item.key}
+                    tamano={tamano}
+                    nombre={item.product.nombre}
+                    detalle={t("pos.grid.general")}
+                    categoria={item.product.categoria}
+                    codigo={item.product.sku || item.product.codigo_barras}
+                    imagen={item.product.imagen_url}
+                    precio={formatear(precioEfectivo)}
+                    estado={insignia("ok", Number(item.product.stock_actual))}
+                    bordeFamilia={item.familyColor.border}
+                    punteada
+                    etiquetaAgregar={etiquetaAgregar}
+                    onClick={(e) => {
+                      if (onAddVariant) onAddVariant(item.product, null, fotoDe(e));
+                      else onAddProduct(item.product, fotoDe(e));
+                    }}
+                  />
+                );
+              }
+
+              const { product, variantCount } = item;
+              const variantesDe = variantsByProduct?.[product.id] ?? [];
+              const precioDesde =
+                variantesDe.length > 0
+                  ? Math.min(...variantesDe.map((v) => (precioDe ? precioDe(product, v) : precioDeVariante(v, product))))
+                  : null;
+              const estado = variantesDe.length > 0 ? resumenConVariantes(product, variantesDe).estado : stockStatus(product);
+              const precioProducto = precioDe ? precioDe(product, null) : product.precio_venta;
+              return (
+                <FilaProductoLista
+                  key={product.id}
+                  tamano={tamano}
+                  nombre={product.nombre}
+                  detalle={
+                    variantCount > 0
+                      ? t("pos.variantsAvailable", { count: variantCount })
+                      : textoContenido(product) || null
+                  }
+                  categoria={product.categoria}
+                  codigo={product.sku || product.codigo_barras}
+                  imagen={product.imagen_url}
+                  precio={precioDesde !== null ? t("pos.grid.from", { precio: formatear(precioDesde) }) : formatear(precioProducto)}
+                  estado={insignia(
+                    estado === "servicio" ? "servicio" : estado === "agotado" ? "agotado" : estado === "bajo" ? "bajo" : "ok",
+                    null
+                  )}
+                  enCarrito={enCarrito?.porProducto[product.id]}
+                  etiquetaAgregar={etiquetaAgregar}
+                  onClick={(e) => onAddProduct(product, fotoDe(e))}
+                />
               );
             }
 

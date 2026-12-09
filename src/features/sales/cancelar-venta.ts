@@ -43,6 +43,8 @@ export interface VentaCancelable {
   facturada?: boolean;
   pagada_con_terminal?: boolean;
   metodo_pago: string;
+  /** Cobro dividido (162): varios medios en la misma venta. */
+  pago_mixto?: boolean;
 }
 
 export type BloqueoCancelacion = "sin-permiso" | "cancelada" | "no-completada" | "facturada";
@@ -69,11 +71,12 @@ export function bloqueoCorregir(venta: VentaCancelable, tienePermiso: boolean): 
 }
 
 /** Qué se explica ANTES de confirmar, según cómo se pagó. */
-export type AvisoPrevio = "stock" | "credito" | "efectivo" | "otro-medio" | "terminal" | "lealtad-y-caja";
+export type AvisoPrevio = "stock" | "credito" | "efectivo" | "otro-medio" | "mixto" | "terminal" | "lealtad-y-caja";
 
 export function avisosPrevios(venta: VentaCancelable): AvisoPrevio[] {
   const avisos: AvisoPrevio[] = ["stock"];
   if (venta.pagada_con_terminal || venta.metodo_pago === "TARJETA_TERMINAL") avisos.push("terminal");
+  else if (venta.pago_mixto) avisos.push("mixto");
   else if (venta.metodo_pago === "CREDITO") avisos.push("credito");
   else if (venta.metodo_pago === "EFECTIVO") avisos.push("efectivo");
   else avisos.push("otro-medio");

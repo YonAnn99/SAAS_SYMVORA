@@ -1,5 +1,6 @@
 "use client";
 
+import { agruparPorMetodo } from "@/lib/agrupar-por-metodo";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { localeIntl } from "@/lib/idioma";
@@ -241,7 +242,7 @@ export default function ReportsPage() {
     const armarVentas = () => {
       let q = supabase
         .from("ventas")
-        .select("id, total, metodo_pago, fecha_venta, estado, cliente_id")
+        .select("id, total, metodo_pago, fecha_venta, estado, cliente_id, venta_pagos(metodo_pago, tarjeta_tipo, monto)")
         .eq("tenant_id", tenantId)
         .gte("fecha_venta", startDate.toISOString())
         .lte("fecha_venta", endDate.toISOString())
@@ -437,13 +438,7 @@ export default function ReportsPage() {
         otras: tr("otherCategories"),
       });
 
-      const metodosPagoMap = ventas.reduce(
-        (acc, v) => {
-          acc[v.metodo_pago] = (acc[v.metodo_pago] || 0) + v.total;
-          return acc;
-        },
-        {} as Record<string, number>
-      );
+      const metodosPagoMap = agruparPorMetodo(ventas);
 
       const metodosPago = Object.entries(metodosPagoMap)
         .map(([name, value]) => ({

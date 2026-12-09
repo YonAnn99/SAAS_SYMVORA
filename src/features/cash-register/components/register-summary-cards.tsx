@@ -14,8 +14,11 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import type { TotalesMetodo } from "../totales-metodo";
+import { DesgloseMetodos } from "./desglose-metodos";
 
 interface RegisterSummaryCardsProps {
+  totalesMetodo?: TotalesMetodo;
   activeRegisterFondoInicial: number;
   totalVentas: number;
   totalEntradas: number;
@@ -26,6 +29,7 @@ interface RegisterSummaryCardsProps {
 export function RegisterSummaryCards({
   activeRegisterFondoInicial,
   totalVentas,
+  totalesMetodo,
   totalEntradas,
   totalSalidas,
   saldoEsperado,
@@ -41,7 +45,7 @@ export function RegisterSummaryCards({
       color: "",
     },
     {
-      title: t("finances.close.sales"),
+      title: t("finances.close.cashSales"),
       value: `+${formatear(totalVentas)}`,
       icon: ArrowUpCircle,
       color: "text-blue-600 dark:text-blue-400",
@@ -67,6 +71,7 @@ export function RegisterSummaryCards({
   ];
 
   return (
+    <div className="space-y-3">
     <div className="grid gap-4 md:grid-cols-5">
       {cards.map((card, i) => (
         <Card
@@ -90,6 +95,8 @@ export function RegisterSummaryCards({
           </CardContent>
         </Card>
       ))}
+    </div>
+    {totalesMetodo && <DesgloseMetodos totales={totalesMetodo} className="rounded-lg border p-3 md:max-w-sm" />}
     </div>
   );
 }

@@ -130,6 +130,7 @@ export default function FinancesPage() {
       <RegisterSummaryCards
         activeRegisterFondoInicial={cash.activeRegister?.fondo_inicial ?? 0}
         totalVentas={cash.totalVentas}
+        totalesMetodo={cash.totalesMetodo}
         totalEntradas={cash.totalEntradas}
         totalSalidas={cash.totalSalidas}
         saldoEsperado={cash.saldoEsperado}
@@ -166,6 +167,7 @@ export default function FinancesPage() {
         onOpenChange={cash.setShowCloseDialog}
         register={cash.activeRegister}
         totalVentas={cash.totalVentas}
+        totalesMetodo={cash.totalesMetodo}
         totalEntradas={cash.totalEntradas}
         totalSalidas={cash.totalSalidas}
         saldoEsperado={cash.saldoEsperado}

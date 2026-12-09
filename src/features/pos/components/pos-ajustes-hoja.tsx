@@ -4,6 +4,8 @@ import { useTranslations } from "next-intl";
 import { Check, Layers, LayoutGrid } from "lucide-react";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/lib/utils";
+import { PosVistaSelector } from "./pos-vista-selector";
+import type { VistaCatalogo } from "../vista-catalogo";
 import { SIN_LISTA, type OpcionListaPrecios, type PosViewMode } from "./pos-search-bar";
 
 /**
@@ -21,6 +23,8 @@ export function PosAjustesHoja({
   onPriceListChange,
   viewMode,
   onViewModeChange,
+  vista,
+  onVistaChange,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -30,11 +34,14 @@ export function PosAjustesHoja({
   onPriceListChange: (value: string) => void;
   viewMode: PosViewMode;
   onViewModeChange: (mode: PosViewMode) => void;
+  vista: VistaCatalogo;
+  onVistaChange: (cambio: Partial<VistaCatalogo>) => void;
 }) {
   const t = useTranslations("pos.bar");
+  const tv = useTranslations("pos.vista");
   const opcionesLista = [{ id: SIN_LISTA, nombre: t("regularPrices") }, ...priceLists];
 
-  const vista = (modo: PosViewMode, etiqueta: string, Icono: typeof Layers) => (
+  const botonVariantes = (modo: PosViewMode, etiqueta: string, Icono: typeof Layers) => (
     <button
       type="button"
       onClick={() => onViewModeChange(modo)}
@@ -53,7 +60,7 @@ export function PosAjustesHoja({
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="bottom" className="max-h-[85vh] gap-0 overflow-y-auto rounded-t-3xl p-0 sm:hidden">
+      <SheetContent side="bottom" className="max-h-[85vh] corto:max-h-[92dvh] gap-0 overflow-y-auto rounded-t-3xl p-0 sm:hidden corto:flex">
         <SheetHeader className="px-5 pb-2 pt-5">
           <SheetTitle className="text-lg">{t("counterSettingsTitle")}</SheetTitle>
         </SheetHeader>
@@ -102,9 +109,14 @@ export function PosAjustesHoja({
               {t("variantsView")}
             </p>
             <div className="grid grid-cols-2 gap-1 rounded-xl border border-border bg-background p-1">
-              {vista("grouped", t("grouped"), Layers)}
-              {vista("unbundled", t("unbundled"), LayoutGrid)}
+              {botonVariantes("grouped", t("grouped"), Layers)}
+              {botonVariantes("unbundled", t("unbundled"), LayoutGrid)}
             </div>
+          </section>
+
+          <section className="flex flex-col gap-2">
+            <p className="text-[13px] font-semibold text-muted-foreground">{tv("title")}</p>
+            <PosVistaSelector vista={vista} onVistaChange={onVistaChange} variante="hoja" />
           </section>
 
           <button

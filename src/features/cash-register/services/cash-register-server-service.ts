@@ -1,10 +1,14 @@
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server.server";
 import type { Caja, MovimientoCaja } from "../types/cash-register.types";
 import { calculateRegisterTotals } from "./cash-register-service";
+import { totalesDesdeRpc, totalesParaGuardar, type TotalesMetodo } from "../totales-metodo";
 
 export interface RegisterToClose {
   caja: Caja;
+  /** Efectivo neto de ventas (lo que entra al cajón). */
   totalVentas: number;
+  /** Desglose por método (migración 163). */
+  totalesMetodo: TotalesMetodo;
   totalEntradas: number;
   totalSalidas: number;
   saldoEsperado: number;
@@ -215,13 +219,22 @@ export async function fetchOpenRegistersFromPreviousDays(
       fetchSucursalParaAviso(supabase, caja.tenant_id, caja.sucursal_id ?? null),
     ]);
 
-    const totalVentas = await fetchVentasTotalForAutoClose(
-      supabase,
-      caja.tenant_id,
-      caja.usuario_id,
-      caja.fecha_apertura,
-      caja.sucursal_id ?? null
-    );
+    let totalesMetodo: TotalesMetodo;
+    try {
+      totalesMetodo = await fetchTotalesParaCierreAutomatico(
+        supabase,
+        caja.tenant_id,
+        caja.usuario_id,
+        caja.fecha_apertura,
+        caja.sucursal_id ?? null
+      );
+    } catch (error) {
+      // Sin los totales no se cierra con cifras en cero: esta caja se reintenta
+      // en la siguiente corrida, y las demas siguen.
+      console.error("[auto-close] no se pudieron leer los totales de la caja", caja.id, error);
+      continue;
+    }
+    const totalVentas = totalesMetodo.efectivo;
 
     const movements = await fetchMovementsForAutoClose(supabase, caja.id);
     const { totalEntradas, totalSalidas } = calculateRegisterTotals(movements);
@@ -232,6 +245,7 @@ export async function fetchOpenRegistersFromPreviousDays(
     registersToClose.push({
       caja,
       totalVentas,
+      totalesMetodo,
       totalEntradas,
       totalSalidas,
       saldoEsperado,
@@ -246,27 +260,23 @@ export async function fetchOpenRegistersFromPreviousDays(
   return registersToClose;
 }
 
-async function fetchVentasTotalForAutoClose(
+async function fetchTotalesParaCierreAutomatico(
   supabase: ReturnType<typeof createSupabaseServiceRoleClient>,
   tenantId: string,
   userId: string,
   desde: string,
   sucursalId: string | null
-): Promise<number> {
-  // Por sucursal, igual que `fetchVentasTotal`: el usuario puede tener una caja
+): Promise<TotalesMetodo> {
+  // Por sucursal, igual que `fetchTotalesPorMetodo`: el usuario puede tener una caja
   // abierta en cada local y cada cierre cuenta solo lo suyo (migracion 086).
-  let query = supabase
-    .from("ventas")
-    .select("total")
-    .eq("tenant_id", tenantId)
-    .eq("usuario_id", userId)
-    .eq("estado", "COMPLETADA")
-    .neq("metodo_pago", "CREDITO")
-    .gte("fecha_venta", desde);
-  if (sucursalId) query = query.eq("sucursal_id", sucursalId);
-  const { data } = await query;
-
-  return (data ?? []).reduce((sum, v) => sum + v.total, 0);
+  const { data, error } = await supabase.rpc("totales_ventas_por_metodo", {
+    p_tenant_id: tenantId,
+    p_usuario_id: userId,
+    p_desde: desde,
+    p_sucursal_id: sucursalId,
+  });
+  if (error) throw error;
+  return totalesDesdeRpc(data);
 }
 
 async function fetchMovementsForAutoClose(
@@ -288,6 +298,7 @@ export async function autoCloseRegister(
     totalEntradas: number;
     totalSalidas: number;
     saldoEsperado: number;
+    totalesMetodo?: TotalesMetodo;
     userId: string;
     tenantId: string;
     /** El corte de las 4:30 CDMX (ver `getCorteCierre`). */
@@ -309,6 +320,7 @@ export async function autoCloseRegister(
       saldo_real: payload.saldoEsperado,
       diferencia: 0,
       notas_cierre: "Cierre automático del sistema a las 4:30 a. m.",
+      ...(payload.totalesMetodo ? { totales_metodo: totalesParaGuardar(payload.totalesMetodo) } : {}),
     })
     .eq("id", cajaId)
     // Si alguien la cerro a mano mientras corria el cron, no se pisa su corte

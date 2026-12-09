@@ -11,6 +11,7 @@ import {
   formatearImporte,
   marcaMonedaTicket,
   importeLinea,
+  desglosePago,
   muestraEfectivo,
   numeroOperacion,
   totalArticulos,
@@ -53,6 +54,7 @@ export function TicketCuerpo({
   // Sin descuento ni IVA el total ES el subtotal: repetirlo solo alarga el papel.
   const conDesglose = desglose.descuento > 0 || desglose.impuesto > 0;
   const conEfectivo = muestraEfectivo(receipt.paymentMethod, receipt.montoRecibido);
+  const desglosePagos = desglosePago(receipt.pagos, receipt.total);
   const paymentLabel = t(clavePagoI18n(receipt.paymentMethod));
   const lineasPie = config.mensajePie ? config.mensajePie.split("\n") : [];
 
@@ -148,7 +150,38 @@ export function TicketCuerpo({
         <span>{importe(receipt.total)}</span>
       </div>
 
-      {conEfectivo ? (
+      {desglosePagos ? (
+        <div className="ticket-desglose-pago" data-testid="ticket-desglose-pago">
+          <div className="ticket-fila">
+            <span>
+              <strong>Desglose de pago</strong>
+            </span>
+          </div>
+          {desglosePagos.filas.map((f, i) => (
+            <div key={`${f.etiqueta}-${i}`}>
+              <div className="ticket-fila">
+                <span>{f.etiqueta} {marca}</span>
+                <span>{importe(f.monto)}</span>
+              </div>
+              {f.referencia && (
+                <div className="ticket-fila">
+                  <span>  Ref. {f.referencia}</span>
+                </div>
+              )}
+            </div>
+          ))}
+          <div className="ticket-fila">
+            <span>Total pagado {marca}</span>
+            <span>{importe(desglosePagos.totalPagado)}</span>
+          </div>
+          {desglosePagos.cambio !== null && (
+            <div className="ticket-fila">
+              <span>Cambio {marca}</span>
+              <span>{importe(desglosePagos.cambio)}</span>
+            </div>
+          )}
+        </div>
+      ) : conEfectivo ? (
         <>
           <div className="ticket-fila">
             <span>Efectivo {marca}</span>

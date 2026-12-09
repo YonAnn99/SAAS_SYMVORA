@@ -1,4 +1,5 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { totalesDesdeRpc, totalesParaGuardar, type TotalesMetodo } from "../totales-metodo";
 import type { Caja, MovimientoCaja } from "../types/cash-register.types";
 import type { CajaAbierta, ConceptoSalida } from "../conceptos";
 
@@ -72,25 +73,35 @@ export async function fetchMovements(cajaId: string): Promise<MovimientoCaja[]> 
  * Sin el filtro por sucursal, con dos cajas abiertas a la vez (una por local,
  * migracion 086) cada corte sumaba tambien las ventas de la otra.
  */
+export async function fetchTotalesPorMetodo(
+  tenantId: string,
+  userId: string,
+  desde: string,
+  sucursalId: string | null = null
+): Promise<TotalesMetodo> {
+  const supabase = createSupabaseBrowserClient();
+  const { data, error } = await supabase.rpc("totales_ventas_por_metodo", {
+    p_tenant_id: tenantId,
+    p_usuario_id: userId,
+    p_desde: desde,
+    p_sucursal_id: sucursalId,
+  });
+  if (error) throw error;
+  return totalesDesdeRpc(data);
+}
+
+/**
+ * Lo que entra al cajon por ventas: SOLO efectivo (cobro dividido, migracion
+ * 163). Antes sumaba tambien tarjeta y transferencia, y el esperado del corte
+ * salia inflado en los negocios que cobran con terminal.
+ */
 export async function fetchVentasTotal(
   tenantId: string,
   userId: string,
   desde: string,
   sucursalId: string | null = null
 ): Promise<number> {
-  const supabase = createSupabaseBrowserClient();
-  let query = supabase
-    .from("ventas")
-    .select("total")
-    .eq("tenant_id", tenantId)
-    .eq("usuario_id", userId)
-    .eq("estado", "COMPLETADA")
-    .neq("metodo_pago", "CREDITO")
-    .gte("fecha_venta", desde);
-  if (sucursalId) query = query.eq("sucursal_id", sucursalId);
-  const { data } = await query;
-
-  return (data ?? []).reduce((sum, v) => sum + v.total, 0);
+  return (await fetchTotalesPorMetodo(tenantId, userId, desde, sucursalId)).efectivo;
 }
 
 /**
@@ -150,6 +161,8 @@ export async function closeRegister(
     saldoEsperado: number;
     saldoReal: number;
     notasCierre: string | null;
+    /** Desglose por método (migración 163); se guarda en `cajas.totales_metodo`. */
+    totalesMetodo?: TotalesMetodo;
   }
 ): Promise<void> {
   const supabase = createSupabaseBrowserClient();
@@ -165,6 +178,7 @@ export async function closeRegister(
       saldo_real: payload.saldoReal,
       diferencia: payload.saldoReal - payload.saldoEsperado,
       notas_cierre: payload.notasCierre,
+      ...(payload.totalesMetodo ? { totales_metodo: totalesParaGuardar(payload.totalesMetodo) } : {}),
     })
     .eq("id", cajaId);
   if (error) throw error;

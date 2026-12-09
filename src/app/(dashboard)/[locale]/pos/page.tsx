@@ -40,6 +40,15 @@ import { CantidadDialog } from "@/features/pos/components/cantidad-dialog";
 import { ALTO_PANEL_POS } from "@/components/dashboard/alto-panel";
 import { primerNombre } from "@/lib/nombre-usuario";
 import { motivoBloqueoCobro } from "@/features/pos/venta-bloqueada";
+import {
+  idLinea,
+  lineasDeMetodoUnico,
+  metodoPrincipal,
+  pagosParaServidor,
+  resumenPagos,
+  type PagoLinea,
+  type TipoTarjeta,
+} from "@/features/pos/pagos-divididos";
 import { tarjetaManualDisponible } from "@/features/pos/tarjeta-disponible";
 import { useIsDemo } from "@/hooks/use-is-demo";
 
@@ -62,6 +71,8 @@ import { useCashDrawer } from "@/features/pos/hooks/use-cash-drawer";
 import { usePosCart } from "@/features/pos/hooks/use-pos-cart";
 import { usePosCatalog } from "@/features/pos/hooks/use-pos-catalog";
 import { CheckoutPanel } from "@/features/pos/components/checkout-panel";
+import { CobroDialog } from "@/features/pos/components/cobro-dialog";
+import type { PagosDivididosProps } from "@/features/pos/components/pagos-divididos-panel";
 import { MobileCartBar } from "@/features/pos/components/mobile-cart-bar";
 import { GuardarPedidoPos } from "@/features/pos/components/guardar-pedido-pos";
 import {
@@ -76,6 +87,7 @@ import {
   precioConLista,
 } from "@/features/pos/price-list-pos";
 import { ProductGrid } from "@/features/pos/components/product-grid";
+import { useVistaCatalogo } from "@/features/pos/use-vista-catalogo";
 import { TerminalPaymentDialog } from "@/features/pos/components/terminal-payment-dialog";
 import { TicketReceipt } from "@/features/pos/components/ticket-receipt";
 import { etiquetaDescuento } from "@/features/pos/descuento-ticket";
@@ -236,6 +248,9 @@ export default function POSPage() {
   // (error de hidratacion en los botones Agrupada/Desglosada).
   const viewMode = useSyncExternalStore(suscribirVistaPos, leerVistaPosConRespaldo, () => "grouped" as PosViewMode);
 
+  // Cuadrícula/lista y tamaño (preferencia de este navegador).
+  const [vistaCatalogo, cambiarVistaCatalogo] = useVistaCatalogo();
+
   const handleViewModeChange = useCallback((mode: PosViewMode) => {
     guardarVistaPos(mode);
   }, []);
@@ -245,6 +260,20 @@ export default function POSPage() {
   const [selectedCustomer, setSelectedCustomer] = useState<string>("none");
   const [selectedPayment, setSelectedPayment] = useState<string>("");
   const [montoRecibido, setMontoRecibido] = useState<string>("");
+  // Cobro dividido y tipo de tarjeta (migracion 161). Un solo metodo sigue siendo
+  // el flujo de siempre; con "Tarjeta" se elige debito o credito.
+  const [tarjetaTipo, setTarjetaTipo] = useState<TipoTarjeta | null>(null);
+  const [referenciaTarjeta, setReferenciaTarjeta] = useState("");
+  const [dividido, setDividido] = useState(false);
+  const [lineasPago, setLineasPago] = useState<PagoLinea[]>([]);
+  const reiniciarPago = useCallback(() => {
+    setSelectedPayment("");
+    setMontoRecibido("");
+    setTarjetaTipo(null);
+    setReferenciaTarjeta("");
+    setDividido(false);
+    setLineasPago([]);
+  }, []);
   const [processingSale, setProcessingSale] = useState(false);
   // Sube con cada venta cobrada: reinicia el deslizador "Desliza para cobrar"
   // (tras "Venta completada" se queda en ese estado).
@@ -261,6 +290,8 @@ export default function POSPage() {
   const reciboTerminalRef = useRef<SaleReceipt | null>(null);
   const [reciboTerminal, setReciboTerminal] = useState<SaleReceipt | null>(null);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
+  // Ventana de cobro (metodo de pago, dividido, efectivo y confirmacion).
+  const [cobroAbierto, setCobroAbierto] = useState(false);
 
   // Tarjeta de lealtad de la venta (migracion 115). Sin programa activo todo
   // es null y el cobro sigue el camino de siempre.
@@ -305,8 +336,31 @@ export default function POSPage() {
       setSelectedCustomer(
         venta.cliente_id && customers.some((c) => c.id === venta.cliente_id) ? venta.cliente_id : "none"
       );
-      setSelectedPayment(venta.metodo_pago === "TARJETA_TERMINAL" ? "" : venta.metodo_pago);
-      setMontoRecibido("");
+      reiniciarPago();
+      if (venta.pago_mixto && (venta.pagos?.length ?? 0) > 1) {
+        // Venta dividida: se restauran sus tramos (el efectivo, con lo que entrego el cliente).
+        setDividido(true);
+        setLineasPago(
+          (venta.pagos ?? [])
+            .filter((p) => p.metodo_pago !== "TARJETA_TERMINAL")
+            .map((p) => {
+              const tipo = p.tarjeta_tipo ?? null;
+              const metodo = p.metodo_pago as PagoLinea["metodo"];
+              return {
+                id: idLinea(metodo, tipo),
+                metodo,
+                tarjetaTipo: tipo,
+                monto: String(
+                  metodo === "EFECTIVO" && p.monto_recibido != null ? p.monto_recibido : p.monto
+                ),
+                referencia: p.referencia ?? undefined,
+              };
+            })
+        );
+      } else {
+        setSelectedPayment(venta.metodo_pago === "TARJETA_TERMINAL" ? "" : venta.metodo_pago);
+        setTarjetaTipo(venta.pagos?.[0]?.tarjeta_tipo ?? null);
+      }
       setIncludeIva(Number(venta.impuesto ?? 0) > 0);
       if (omitidos.length > 0) {
         toast.warning(tc("missing", { productos: omitidos.join(", ") }), { duration: 10000 });
@@ -314,7 +368,7 @@ export default function POSPage() {
         toast.info(tc("loaded", { numero: numeroOperacion(venta.id) ?? "" }));
       }
     },
-    [clearCart, lealtad, priceLists, products, variantsByProduct, addItem, customers, setIncludeIva, tc]
+    [clearCart, lealtad, priceLists, products, variantsByProduct, addItem, customers, setIncludeIva, tc, reiniciarPago]
   );
   const { correccion, terminar: terminarCorreccion } = useCorreccionVenta(
     usuarioContexto || null,
@@ -663,16 +717,17 @@ export default function POSPage() {
     clearCart();
     setSelectedCustomer("none");
     lealtad.soltar();
-    setSelectedPayment("");
+    reiniciarPago();
     // La lista se suelta al cobrar, por decision del usuario: dejarla puesta
     // haria que el SIGUIENTE cliente, uno normal, se llevara el precio de
     // mayoreo sin que nadie se diera cuenta.
     setSelectedPriceList(SIN_LISTA);
     setMobileCartOpen(false);
+    setCobroAbierto(false);
     // Cobrar solo cambia existencias: no se recargan clientes, listas ni
     // favoritos (ver `refetchStock`).
     void refetchStock();
-  }, [clearCart, refetchStock, lealtad]);
+  }, [clearCart, refetchStock, lealtad, reiniciarPago]);
 
   const {
     mpReady,
@@ -696,7 +751,10 @@ export default function POSPage() {
     },
     // Ya no hay ventana de confirmar: al iniciar el cobro en la terminal se
     // cierra la hoja del carrito (celular) y queda la ventana de la terminal.
-    onTerminalStarted: () => setMobileCartOpen(false),
+    onTerminalStarted: () => {
+      setMobileCartOpen(false);
+      setCobroAbierto(false);
+    },
   });
 
   // Pago con terminal confirmado: un momento con «Pago recibido» a la vista y
@@ -785,7 +843,10 @@ export default function POSPage() {
       tenantId={tenantId ?? ""}
       items={items}
       cliente={selectedCustomerObj ? { nombre: selectedCustomerObj.nombre, telefono: selectedCustomerObj.telefono ?? null } : null}
-      onGuardado={clearCart}
+      onGuardado={() => {
+        clearCart();
+        setCobroAbierto(false);
+      }}
     />
   );
 
@@ -796,9 +857,47 @@ export default function POSPage() {
       ? Math.round((montoRecibidoNum - totalsCobro.total) * 100) / 100
       : null;
   const montoRecibidoInsuficiente =
+    !dividido &&
     isEfectivo &&
     items.length > 0 &&
     (montoRecibidoNum == null || Number.isNaN(montoRecibidoNum) || montoRecibidoNum < totalsCobro.total);
+
+  // Cobro dividido: solo cuentan las lineas con monto escrito.
+  const hayClienteCobro = selectedCustomer !== "none";
+  const lineasEfectivas = useMemo(
+    () => lineasPago.filter((l) => l.monto.trim() !== ""),
+    [lineasPago]
+  );
+  const resumenDividido = useMemo(
+    () => resumenPagos(totalsCobro.total, lineasEfectivas, { hayCliente: hayClienteCobro }),
+    [totalsCobro.total, lineasEfectivas, hayClienteCobro]
+  );
+  const tarjetaSinTipo = !dividido && selectedPayment === "TARJETA" && tarjetaTipo === null;
+  const pagosDivididosProps: PagosDivididosProps = {
+    // La terminal de Mercado Pago es exclusiva; en una correccion sin terminal si se divide.
+    disponible: selectedPayment !== "TARJETA_TERMINAL",
+    activo: dividido,
+    onActivar: (activo) => {
+      setDividido(activo);
+      if (activo) {
+        setSelectedPayment("");
+        setMontoRecibido("");
+        setTarjetaTipo(null);
+      } else {
+        setLineasPago([]);
+      }
+    },
+    lineas: lineasPago,
+    onLineas: setLineasPago,
+    resumen: resumenDividido,
+    permiteCredito: Boolean(modulos.permite_credito_fiado),
+    hayCliente: hayClienteCobro,
+    total: totalsCobro.total,
+    tarjetaTipo,
+    onTarjetaTipo: setTarjetaTipo,
+    referencia: referenciaTarjeta,
+    onReferencia: setReferenciaTarjeta,
+  };
 
   /**
    * Venta ya registrada que espera a que termine la animacion del slider para
@@ -825,10 +924,16 @@ export default function POSPage() {
       throw new Error(mensaje);
     };
     if (items.length === 0) fallar(t("pos.emptyCart"));
-    if (!selectedPayment) fallar(t("pos.msg.selectPayment"));
-    if (selectedPayment === "CREDITO" && selectedCustomer === "none") {
+    if (!dividido && !selectedPayment) fallar(t("pos.msg.selectPayment"));
+    if (dividido) {
+      if (lineasEfectivas.length === 0) fallar(t("pos.msg.selectPayment"));
+      if (resumenDividido.error === "credito-sin-cliente") fallar(t("pos.msg.selectCustomerCredit"));
+      if (resumenDividido.error) fallar(t("pos.split.short"));
+    }
+    if (!dividido && selectedPayment === "CREDITO" && selectedCustomer === "none") {
       fallar(t("pos.msg.selectCustomerCredit"));
     }
+    if (tarjetaSinTipo) fallar(t("pos.checkout.blocked.cardType"));
     if (isEfectivo && montoRecibidoInsuficiente) {
       fallar(t("pos.msg.amountTooLow"));
     }
@@ -871,14 +976,36 @@ export default function POSPage() {
     try {
       // El retorno del RPC trae la fila completa de `ventas`; su `id` es el
       // numero de operacion que imprime el ticket.
+      // Tramos del cobro: dividido, o tarjeta (para guardar debito/credito). Un
+      // solo metodo sin tarjeta sigue el camino de siempre (sin `p_pagos`).
+      const lineasCobro: PagoLinea[] = dividido
+        ? lineasEfectivas
+        : selectedPayment === "TARJETA"
+          ? lineasDeMetodoUnico(totalsCobro.total, {
+              metodo: "TARJETA",
+              tarjetaTipo,
+              montoRecibido: "",
+              referencia: referenciaTarjeta,
+            })
+          : [];
+      const pagosCobro = lineasCobro.length > 0 ? pagosParaServidor(totalsCobro.total, lineasCobro) : null;
+      const metodoCobro = (
+        dividido ? metodoPrincipal(totalsCobro.total, lineasCobro) ?? "EFECTIVO" : selectedPayment
+      ) as MetodoPagoDirecto;
+      const efectivoDividido = pagosCobro?.find((p) => p.metodo_pago === "EFECTIVO") ?? null;
       const cobro = {
         tenantId,
         userId,
         clienteId,
-        metodoPago: selectedPayment as MetodoPagoDirecto,
+        metodoPago: metodoCobro,
         items,
         includeIva,
-        montoRecibido: isEfectivo ? montoRecibidoNum : null,
+        pagos: pagosCobro,
+        montoRecibido: dividido
+          ? efectivoDividido?.recibido ?? null
+          : isEfectivo
+            ? montoRecibidoNum
+            : null,
         listaPrecioId,
         // La caja del local que se esta atendiendo. Sin ella, el servidor usaba
         // la caja abierta MAS RECIENTE del usuario: con una abierta en Principal
@@ -943,11 +1070,24 @@ export default function POSPage() {
         receipt: {
           items: [...itemsCobro],
           total: totalsCobro.total,
-          paymentMethod: selectedPayment,
+          paymentMethod: metodoCobro,
           customerName,
           customerPhone: selectedCustomerObj?.telefono ?? null,
-          montoRecibido: isEfectivo ? montoRecibidoNum : null,
-          cambio: isEfectivo ? cambio : null,
+          montoRecibido: dividido
+            ? efectivoDividido?.recibido ?? null
+            : isEfectivo
+              ? montoRecibidoNum
+              : null,
+          cambio: dividido ? (efectivoDividido ? resumenDividido.cambio : null) : isEfectivo ? cambio : null,
+          pagos: pagosCobro
+            ? pagosCobro.map((p) => ({
+                metodo: p.metodo_pago,
+                tarjetaTipo: p.tarjeta_tipo ?? null,
+                monto: p.monto,
+                recibido: p.recibido ?? null,
+                referencia: p.referencia ?? null,
+              }))
+            : null,
           reference: venta?.id ?? null,
           descuentoEtiqueta: premioLealtad
             ? descuentoManual > 0
@@ -1038,10 +1178,10 @@ export default function POSPage() {
       clearCart();
       setSelectedCustomer("none");
       lealtad.soltar();
-      setSelectedPayment("");
+      reiniciarPago();
       setSelectedPriceList(SIN_LISTA);
-      setMontoRecibido("");
       setMobileCartOpen(false);
+      setCobroAbierto(false);
       setVentasCobradas((n) => n + 1);
       // Cobrar solo cambia existencias (ver `refetchStock`).
       void refetchStock();
@@ -1092,7 +1232,11 @@ export default function POSPage() {
     () =>
       motivoBloqueoCobro({
         items: items.length,
-        metodoPago: selectedPayment,
+        metodoPago: dividido ? (lineasEfectivas.length > 0 ? "DIVIDIDO" : "") : selectedPayment,
+        tarjetaSinTipo,
+        pagosIncompletos: dividido && resumenDividido.error === "insuficiente",
+        pagosInvalidos:
+          dividido && resumenDividido.error !== null && resumenDividido.error !== "insuficiente",
         // Mientras el catalogo se confirma con el servidor (al volver al POS se
         // pinta el de la cache) no se cobra: la caja y los precios tienen que
         // venir frescos.
@@ -1107,6 +1251,10 @@ export default function POSPage() {
       loadingProducts,
       montoRecibidoInsuficiente,
       tarjetaLista,
+      dividido,
+      lineasEfectivas.length,
+      resumenDividido.error,
+      tarjetaSinTipo,
     ]
   );
 
@@ -1181,6 +1329,8 @@ export default function POSPage() {
           favoritosCount={favoritosCount}
           viewMode={viewMode}
           onViewModeChange={handleViewModeChange}
+          vista={vistaCatalogo}
+          onVistaChange={cambiarVistaCatalogo}
           priceLists={priceLists}
           selectedPriceList={selectedPriceList}
           onPriceListChange={setSelectedPriceList}
@@ -1205,6 +1355,8 @@ export default function POSPage() {
           loading={loadingProducts && products.length === 0}
           hasSearch={Boolean(search)}
           viewMode={viewMode}
+          disposicion={vistaCatalogo.disposicion}
+          tamano={vistaCatalogo.tamano}
           isFavoritesFilter={selectedCategory === "favorites"}
           favoritos={favoritos}
           variantesFavoritas={variantesFavoritas}
@@ -1252,29 +1404,13 @@ export default function POSPage() {
           insumosDe={insumosDe}
           onEditarInsumos={setLineaInsumos}
           bajoCliente={tiraLealtad}
-          accionesExtra={guardarPedidoPos}
           itemCount={itemCount}
           includeIva={includeIva}
           onUpdateQuantity={updateQuantity}
           onRemove={removeItem}
           onToggleIva={setIncludeIva}
-          paymentMethods={paymentMethods}
-          selectedPayment={selectedPayment}
-          onSelectPayment={(key) => {
-            setSelectedPayment(key);
-            if (key !== "EFECTIVO") setMontoRecibido("");
-          }}
-          mpReady={mpReady}
-          tarjetaLista={tarjetaLista}
-          isEfectivo={isEfectivo}
-          montoRecibido={montoRecibido}
-          onMontoRecibidoChange={setMontoRecibido}
-          cambio={cambio}
-          processingSale={processingSale}
-          motivoBloqueo={motivoBloqueo}
-          onCobrar={handleCompleteSale}
-          onVentaConfirmada={handleVentaConfirmada}
-          ventasCobradas={ventasCobradas}
+          onAbrirCobro={() => setCobroAbierto(true)}
+          puedeCobrar={items.length > 0}
           onClearCart={clearCart}
         />
       </div>
@@ -1295,8 +1431,9 @@ export default function POSPage() {
               )}
             </SheetTitle>
           </SheetHeader>
-          <div className="px-4 pb-4">
+          <div className="px-4 pb-4 h-[68dvh]">
             <CheckoutPanel
+              className="h-full"
               customers={customers}
               selectedCustomer={selectedCustomer}
               onSelectCustomer={seleccionarCliente}
@@ -1307,34 +1444,44 @@ export default function POSPage() {
               insumosDe={insumosDe}
               onEditarInsumos={setLineaInsumos}
               bajoCliente={tiraLealtad}
-              accionesExtra={guardarPedidoPos}
               itemCount={itemCount}
               includeIva={includeIva}
               onUpdateQuantity={updateQuantity}
               onRemove={removeItem}
               onToggleIva={setIncludeIva}
-              paymentMethods={paymentMethods}
-              selectedPayment={selectedPayment}
-              onSelectPayment={(key) => {
-                setSelectedPayment(key);
-                if (key !== "EFECTIVO") setMontoRecibido("");
-              }}
-              mpReady={mpReady}
-              tarjetaLista={tarjetaLista}
-              isEfectivo={isEfectivo}
-              montoRecibido={montoRecibido}
-              onMontoRecibidoChange={setMontoRecibido}
-              cambio={cambio}
-                  processingSale={processingSale}
-              motivoBloqueo={motivoBloqueo}
-              onCobrar={handleCompleteSale}
-              onVentaConfirmada={handleVentaConfirmada}
-              ventasCobradas={ventasCobradas}
+              onAbrirCobro={() => setCobroAbierto(true)}
+              puedeCobrar={items.length > 0}
               onClearCart={clearCart}
             />
           </div>
         </SheetContent>
       </Sheet>
+
+      <CobroDialog
+        open={cobroAbierto}
+        onOpenChange={setCobroAbierto}
+        total={totalsCobro.total}
+        itemCount={itemCount}
+        accionesExtra={guardarPedidoPos}
+        paymentMethods={paymentMethods}
+        selectedPayment={selectedPayment}
+        onSelectPayment={(key) => {
+          setSelectedPayment(key);
+          if (key !== "EFECTIVO") setMontoRecibido("");
+        }}
+        mpReady={mpReady}
+        tarjetaLista={tarjetaLista}
+        isEfectivo={isEfectivo}
+        montoRecibido={montoRecibido}
+        onMontoRecibidoChange={setMontoRecibido}
+        cambio={cambio}
+        pagosDivididos={pagosDivididosProps}
+        processingSale={processingSale}
+        motivoBloqueo={motivoBloqueo}
+        onCobrar={handleCompleteSale}
+        onVentaConfirmada={handleVentaConfirmada}
+        ventasCobradas={ventasCobradas}
+      />
 
       <InsumosVentaDialog
         item={lineaInsumos}

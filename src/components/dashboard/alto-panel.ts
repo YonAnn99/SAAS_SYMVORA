@@ -26,6 +26,9 @@
  * de más, la pagina entera se desplazaba y "Ver carrito" quedaba detras del
  * dock. El contenedor del panel (`dashboard-shell.tsx`) usa `h-dvh` por lo mismo.
  *
+ * Pantalla ANCHA pero BAJA por debajo de lg (variante `corto`: celular en horizontal, `globals.css`):
+ * encabezado `corto:h-11` (44) + `corto:pt-2` (8) + dock (64) = 116 px.
+ *
  * Los AVISOS de arriba (franja de la demo, fin de prueba o pago vencido) van
  * en el flujo, encima del panel: el shell mide su alto y lo publica en
  * `--alto-avisos` (`dashboard-shell.tsx`); cada cuenta lo resta. Sin eso, con
@@ -52,4 +55,4 @@ export const ALTO_PANEL_COMPLETO =
  *   lg:      igual que `ALTO_PANEL_COMPLETO` (el pie sí se ve)
  */
 export const ALTO_PANEL_POS =
-  "h-[calc(100dvh-var(--alto-avisos,0px)-144px-env(safe-area-inset-bottom))] md:h-[calc(100dvh-var(--alto-avisos,0px)-152px-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-var(--alto-avisos,0px)-152px)]";
+  "h-[calc(100dvh-var(--alto-avisos,0px)-144px-env(safe-area-inset-bottom))] md:h-[calc(100dvh-var(--alto-avisos,0px)-152px-env(safe-area-inset-bottom))] corto:h-[calc(100dvh-var(--alto-avisos,0px)-116px-env(safe-area-inset-bottom))] lg:h-[calc(100dvh-var(--alto-avisos,0px)-152px)]";

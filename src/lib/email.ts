@@ -1425,7 +1425,7 @@ export async function sendAutoCloseToUserEmail(params: {
     highlight: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Fondo inicial: <strong>${formatMXN(params.saldoEsperado - params.totalVentas - params.totalEntradas + params.totalSalidas)}</strong></td></tr>
-        <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Ventas: <strong style="color:#2563eb;">+${formatMXN(params.totalVentas)}</strong></td></tr>
+        <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Ventas en efectivo: <strong style="color:#2563eb;">+${formatMXN(params.totalVentas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Entradas: <strong style="color:#16a34a;">+${formatMXN(params.totalEntradas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Salidas: <strong style="color:#dc2626;">-${formatMXN(params.totalSalidas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.ink};font-weight:700;padding:8px 0 4px;border-top:1px solid ${BRAND.border};">Saldo esperado: <strong>${formatMXN(params.saldoEsperado)}</strong></td></tr>
@@ -1498,7 +1498,7 @@ export async function sendAutoCloseToSuperAdminEmail(params: {
     highlight: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Fondo inicial: <strong>${formatMXN(params.saldoEsperado - params.totalVentas - params.totalEntradas + params.totalSalidas)}</strong></td></tr>
-        <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Ventas: <strong style="color:#2563eb;">+${formatMXN(params.totalVentas)}</strong></td></tr>
+        <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Ventas en efectivo: <strong style="color:#2563eb;">+${formatMXN(params.totalVentas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Entradas: <strong style="color:#16a34a;">+${formatMXN(params.totalEntradas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Salidas: <strong style="color:#dc2626;">-${formatMXN(params.totalSalidas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.ink};font-weight:700;padding:8px 0 4px;border-top:1px solid ${BRAND.border};">Saldo esperado: <strong>${formatMXN(params.saldoEsperado)}</strong></td></tr>
@@ -1594,7 +1594,7 @@ export function construirCorreoCierreCaja(d: DatosCierreCaja): { subject: string
     highlight: `
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 8px;">
         ${fila("Fondo inicial", mxn(d.fondoInicial))}
-        ${fila("Ventas", `<span style="color:#2563eb;">+${mxn(d.totalVentas)}</span>`)}
+        ${fila("Ventas en efectivo", `<span style="color:#2563eb;">+${mxn(d.totalVentas)}</span>`)}
         ${fila("Entradas", `<span style="color:#16a34a;">+${mxn(d.totalEntradas)}</span>`)}
         ${fila("Salidas", `<span style="color:#dc2626;">-${mxn(d.totalSalidas)}</span>`)}
         ${fila("Saldo esperado", mxn(d.saldoEsperado), `border-top:1px solid ${BRAND.border};padding-top:8px;`)}

@@ -141,6 +141,7 @@ export async function GET(request: Request) {
       // 1. Cerrar la caja en BD
       const cerrada = await autoCloseRegister(reg.caja.id, {
         totalVentas: reg.totalVentas,
+        totalesMetodo: reg.totalesMetodo,
         totalEntradas: reg.totalEntradas,
         totalSalidas: reg.totalSalidas,
         saldoEsperado: reg.saldoEsperado,

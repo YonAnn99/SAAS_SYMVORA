@@ -101,6 +101,8 @@ interface PosCartProps {
   /** Insumos que usara un servicio del carrito (117); `null` si no lleva. */
   insumosDe?: (item: CartItem) => InsumoLinea[] | null;
   onEditarInsumos?: (item: CartItem) => void;
+  /** Junto al título (p. ej. «Vaciar carrito»). */
+  accionEncabezado?: React.ReactNode;
 }
 
 export function PosCart({
@@ -114,6 +116,7 @@ export function PosCart({
   premioLealtad = null,
   insumosDe,
   onEditarInsumos,
+  accionEncabezado,
 }: PosCartProps) {
   const { formatear } = useMoneda();
   const t = useTranslations();
@@ -131,18 +134,22 @@ export function PosCart({
     // su alto minimo es 0 y, en pantallas bajas, el panel la aplastaba hasta
     // no ver ningun articulo. Asi su minimo es el de la lista (3 renglones) y
     // lo que se desplaza es el panel.
-    <Card className="flex-1 flex flex-col overflow-visible">
-      <CardHeader className="pb-3">
+    <Card className="flex-1 flex flex-col min-h-0 overflow-hidden [--card-spacing:--spacing(2.5)]">
+      <CardHeader className="shrink-0 pb-0">
         <CardTitle className="flex items-center justify-between text-sm font-medium">
           <span>{t("pos.cart")}</span>
           {/* `data-conteo-carrito`: salta cuando aterriza el vuelo al carrito. */}
-          <span data-conteo-carrito className="inline-block text-xs font-normal text-muted-foreground font-mono">
-            {itemCount}
+          <span className="flex items-center gap-2">
+            {accionEncabezado}
+            {/* `data-conteo-carrito`: salta cuando aterriza el vuelo al carrito. */}
+            <span data-conteo-carrito className="inline-block text-xs font-normal text-muted-foreground font-mono">
+              {itemCount}
+            </span>
           </span>
         </CardTitle>
       </CardHeader>
 
-      <CardContent className="flex-1 flex flex-col pt-0">
+      <CardContent className="flex-1 flex flex-col min-h-0 overflow-y-auto pt-0">
         {items.length === 0 ? (
           <div className="flex-1 flex items-center justify-center">
             <p className="text-sm text-muted-foreground">
@@ -150,7 +157,7 @@ export function PosCart({
             </p>
           </div>
         ) : (
-          <div className="flex-1 min-h-32 overflow-y-auto space-y-3">
+          <div className="flex-1 min-h-24 overflow-y-auto overscroll-y-contain space-y-3" data-testid="lista-carrito">
             {items.map((item) => {
               const clave = cartLineKey(item.productId, item.varianteId);
               const insumos = insumosDe?.(item) ?? null;
@@ -298,31 +305,34 @@ export function PosCart({
         )}
 
         {items.length > 0 && (
-          <div className="mt-3 space-y-1.5">
-            <Separator />
+          <div className="mt-1.5 shrink-0 space-y-1">
+            <Separator className="my-0.5" />
             <div className="flex justify-between text-xs">
               <span className="text-muted-foreground">{t("pos.subtotal")}</span>
               <span className="font-mono">{formatear(totals.subtotal)}</span>
             </div>
-            {/* Descuento manual a toda la compra (% o monto fijo). */}
-            <DescuentoTicketControl
-              subtotal={totals.subtotal}
-              monto={
-                Math.round(
-                  (totals.descuento -
-                    (premioLealtad?.monto ?? 0) -
-                    items.reduce((s, i) => s + descuentoPropioDeRenglon(i), 0)) *
-                    100
-                ) / 100
-              }
-            />
             {premioLealtad && premioLealtad.monto > 0 && (
               <div className="flex justify-between gap-2 text-xs text-emerald-700 dark:text-emerald-400">
                 <span className="truncate">{premioLealtad.etiqueta}</span>
                 <span className="shrink-0 font-mono">-{formatear(premioLealtad.monto)}</span>
               </div>
             )}
-            <div className="flex items-center justify-between text-xs">
+            {/* Descuento manual a toda la compra (% o monto fijo) e IVA, en una sola fila. */}
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0 flex-1">
+                <DescuentoTicketControl
+                  subtotal={totals.subtotal}
+                  monto={
+                    Math.round(
+                      (totals.descuento -
+                        (premioLealtad?.monto ?? 0) -
+                        items.reduce((s, i) => s + descuentoPropioDeRenglon(i), 0)) *
+                        100
+                    ) / 100
+                  }
+                />
+              </div>
+            <div className="flex shrink-0 items-center gap-2 pt-0.5 text-xs">
               <label className="flex items-center gap-1.5 text-muted-foreground cursor-pointer select-none">
                 <Checkbox
                   checked={includeIva}
@@ -334,10 +344,11 @@ export function PosCart({
                 <span className="font-mono">{formatear(totals.impuesto)}</span>
               )}
             </div>
-            <Separator />
-            <div className="flex justify-between text-sm font-semibold">
-              <span>{t("pos.total")}</span>
-              <span className="font-mono">{formatear(totals.total)}</span>
+            </div>
+            <Separator className="my-0.5" />
+            <div className="flex items-baseline justify-between" data-testid="total-carrito">
+              <span className="text-sm font-medium">{t("pos.total")}</span>
+              <span className="font-mono text-xl font-semibold">{formatear(totals.total)}</span>
             </div>
           </div>
         )}

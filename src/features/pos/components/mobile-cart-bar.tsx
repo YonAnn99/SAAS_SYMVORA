@@ -52,7 +52,7 @@ export function MobileCartBar({ itemCount, total, onOpen }: MobileCartBarProps) 
           : t("ariaEmpty")
       }
       className={cn(
-        "lg:hidden flex h-14 shrink-0 items-center gap-3 rounded-2xl text-left transition-transform active:scale-[0.99]",
+        "lg:hidden flex h-14 corto:h-11 shrink-0 items-center gap-3 rounded-2xl text-left transition-transform active:scale-[0.99]",
         conArticulos
           ? "bg-primary pl-2.5 pr-4 text-primary-foreground shadow-lg shadow-primary/30"
           : "border border-border bg-card px-4 text-muted-foreground"

@@ -3,6 +3,9 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Pantalla ANCHA pero BAJA por debajo de `lg`: celular en horizontal (~360-430 px de alto) o ventana baja.
+   Se declara después de las variantes de ancho para ganarles cuando coinciden. En laptops (≥ 1024 px) no aplica. */
+@custom-variant corto (@media (max-height: 560px) and (max-width: 1023px));
 
 :root {
   /* Variables para el BubbleMenu de Móviles */

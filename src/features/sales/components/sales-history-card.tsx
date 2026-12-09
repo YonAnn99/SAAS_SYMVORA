@@ -43,7 +43,8 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useSucursal } from "@/contexts/sucursal-context";
-import { clavePagoI18n, numeroOperacion } from "@/features/pos/ticket-format";
+import { numeroOperacion } from "@/features/pos/ticket-format";
+import { claveMetodoVenta } from "@/features/sales/metodo-venta";
 import { useMoneda } from "@/hooks/use-moneda";
 import type { Periodo } from "@/lib/periodo";
 import { useSalesHistory } from "../hooks/use-sales-history";
@@ -215,7 +216,7 @@ export function SalesHistoryCard({
                 <span className="truncate text-xs text-muted-foreground">
                   {[
                     v.cliente_nombre ?? t("reports.generalCustomer"),
-                    t(clavePagoI18n(v.metodo_pago)),
+                    t(claveMetodoVenta(v)),
                     veTodas ? v.cajero_nombre?.trim() || v.cajero_email : null,
                     verSucursal ? v.sucursal_nombre : null,
                   ]
@@ -267,7 +268,7 @@ export function SalesHistoryCard({
                 {v.cliente_nombre ?? t("reports.generalCustomer")}
               </TableCell>
               <TableCell className="text-xs">
-                {t(clavePagoI18n(v.metodo_pago))}
+                {t(claveMetodoVenta(v))}
               </TableCell>
               <TableCell
                 className={cn(

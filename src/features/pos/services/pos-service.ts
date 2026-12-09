@@ -3,6 +3,7 @@ import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { leerPorTramos } from "@/lib/leer-por-tramos";
 import type { Producto } from "@/lib/types/database";
 import type { MetodoPago, SaleTotals, VarianteProducto } from "../types/pos.types";
+import type { PagoServidor } from "../pagos-divididos";
 import {
   conStockDeSucursal,
   conStockDeSucursalVariantes,
@@ -32,6 +33,13 @@ export interface CompleteSaleParams {
   includeIva: boolean;
   notas?: string;
   montoRecibido?: number | null;
+  /**
+   * Cobro dividido (migración 161): los tramos de pago (efectivo, tarjeta débito o
+   * crédito, transferencia, fiado). Con ellos `metodoPago` es el principal (el de
+   * mayor monto) y el servidor valida que sumen EXACTAMENTE el total. Sin ellos, el
+   * cobro de un solo método de siempre.
+   */
+  pagos?: PagoServidor[] | null;
   /**
    * Parametros opcionales de la firma del RPC (migración 051). Nacieron para
    * que la cola de ventas offline pudiera subir una venta diferida con su
@@ -97,6 +105,7 @@ export async function completeSale(params: CompleteSaleParams) {
     includeIva,
     notas,
     montoRecibido,
+    pagos,
     idempotencyKey,
     fechaVenta,
     cajaId,
@@ -159,6 +168,7 @@ export async function completeSale(params: CompleteSaleParams) {
     // Ya no hay otro origen posible: el modo sin conexión se retiró.
     p_origen: "online",
     p_lista_precio_id: listaPrecioId ?? null,
+    ...(pagos && pagos.length > 0 ? { p_pagos: pagos } : {}),
     ...extra,
   });
 
@@ -217,6 +227,7 @@ export async function corregirVenta(
       p_caja_id: params.cajaId ?? null,
       p_total_cobrado: params.totalCobrado ?? null,
       p_lista_precio_id: params.listaPrecioId ?? null,
+      ...(params.pagos && params.pagos.length > 0 ? { p_pagos: params.pagos } : {}),
     });
 
   // Mismo reintento que `completeSale`: un choque de concurrencia revierte todo.

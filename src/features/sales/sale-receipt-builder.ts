@@ -16,7 +16,7 @@
  * normal —reimprimir el ticket de hoy o de esta semana— es suficiente.
  */
 
-import type { CartItem, SaleReceipt } from "@/features/pos/types/pos.types";
+import type { CartItem, PagoTicket, SaleReceipt } from "@/features/pos/types/pos.types";
 import type { UnidadMedida } from "@/lib/types/database";
 
 /** Un renglon tal y como lo devuelve el RPC `detalle_venta`. */
@@ -31,6 +31,16 @@ export interface RenglonVenta {
   precio_unitario: number | string;
   descuento: number | string;
   subtotal: number | string;
+}
+
+/** Un tramo de pago tal y como lo devuelve `detalle_venta` (migración 162). */
+export interface PagoVenta {
+  metodo_pago: string;
+  tarjeta_tipo: "DEBITO" | "CREDITO" | null;
+  monto: number | string;
+  monto_recibido: number | string | null;
+  cambio: number | string | null;
+  referencia: string | null;
 }
 
 /** La cabecera tal y como la devuelve el RPC `detalle_venta`. */
@@ -68,6 +78,27 @@ export interface VentaGuardada {
   corrige_venta_id?: string | null;
   /** En la cancelada por corrección: la venta que la reemplazó. */
   corregida_por_venta_id?: string | null;
+  // Migración 162 (cobro dividido). Opcionales: una respuesta anterior no los trae.
+  pago_mixto?: boolean;
+  pagos?: PagoVenta[] | null;
+}
+
+/**
+ * Desglose para el ticket: solo cuando aporta (venta dividida o con tarjeta
+ * débito/crédito). Una venta de un solo método sin tarjeta se imprime como siempre.
+ */
+export function pagosParaTicket(venta: Pick<VentaGuardada, "pago_mixto" | "pagos">): PagoTicket[] | null {
+  const pagos = venta.pagos ?? [];
+  if (pagos.length === 0) return null;
+  const aporta = Boolean(venta.pago_mixto) || pagos.some((p) => p.tarjeta_tipo);
+  if (!aporta) return null;
+  return pagos.map((p) => ({
+    metodo: p.metodo_pago,
+    tarjetaTipo: p.tarjeta_tipo ?? null,
+    monto: aNumero(p.monto),
+    recibido: p.monto_recibido === null || p.monto_recibido === undefined ? null : aNumero(p.monto_recibido),
+    referencia: p.referencia ?? null,
+  }));
 }
 
 /**
@@ -131,6 +162,7 @@ export function construirReceiptDesdeVenta(venta: VentaGuardada): SaleReceipt {
     // Solo tienen sentido en efectivo; el ticket ya decide si los pinta.
     montoRecibido: venta.monto_recibido === null ? null : aNumero(venta.monto_recibido),
     cambio: venta.cambio === null ? null : aNumero(venta.cambio),
+    pagos: pagosParaTicket(venta),
     reference: venta.id,
     // La fecha de la VENTA, no la de hoy: es lo que distingue una reimpresion
     // fiel de un papel que miente sobre cuando se cobro.

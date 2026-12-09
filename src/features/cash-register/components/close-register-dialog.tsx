@@ -17,12 +17,15 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Caja } from "../types/cash-register.types";
+import type { TotalesMetodo } from "../totales-metodo";
+import { DesgloseMetodos } from "./desglose-metodos";
 
 interface CloseRegisterDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   register: Caja | null;
   totalVentas: number;
+  totalesMetodo?: TotalesMetodo;
   totalEntradas: number;
   totalSalidas: number;
   saldoEsperado: number;
@@ -34,6 +37,7 @@ export function CloseRegisterDialog({
   onOpenChange,
   register,
   totalVentas,
+  totalesMetodo,
   totalEntradas,
   totalSalidas,
   saldoEsperado,
@@ -66,7 +70,7 @@ export function CloseRegisterDialog({
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-muted-foreground">{t("finances.close.sales")}</span>
+                <span className="text-muted-foreground">{t("finances.close.cashSales")}</span>
                 <span className="font-mono text-blue-600 dark:text-blue-400">
                   +{formatear(totalVentas)}
                 </span>
@@ -88,6 +92,7 @@ export function CloseRegisterDialog({
                 <span className="font-mono">{formatear(saldoEsperado)}</span>
               </div>
             </div>
+            {totalesMetodo && <DesgloseMetodos totales={totalesMetodo} className="rounded-lg border p-3" />}
             <div className="space-y-1.5">
               <Label className="text-xs">{t("finances.close.actual")}</Label>
               <Input

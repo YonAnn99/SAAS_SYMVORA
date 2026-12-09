@@ -68,6 +68,17 @@ export interface TerminalOrderState {
   monto: number;
 }
 
+/** Un tramo del desglose de pago que imprime el ticket (cobro dividido, mig. 161). */
+export interface PagoTicket {
+  metodo: string;
+  tarjetaTipo?: "DEBITO" | "CREDITO" | null;
+  /** Lo que cubre del total. */
+  monto: number;
+  /** Solo efectivo: lo que entregó el cliente. */
+  recibido?: number | null;
+  referencia?: string | null;
+}
+
 export interface SaleReceipt {
   items: CartItem[];
   total: number;
@@ -76,6 +87,11 @@ export interface SaleReceipt {
   customerPhone?: string | null;
   montoRecibido?: number | null;
   cambio?: number | null;
+  /**
+   * Desglose del pago. Sin él, el ticket queda como siempre (ventas de antes y
+   * cobros de un solo método sin tarjeta).
+   */
+  pagos?: PagoTicket[] | null;
   /**
    * Referencia que imprime el ticket como numero de operacion.
    *
