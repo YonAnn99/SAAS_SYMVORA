@@ -1094,7 +1094,6 @@
       "remaining": "Falta",
       "change": "Cambio",
       "complete": "Completar",
-      "reference": "Folio o últimos 4 (opcional)",
       "amount": "Monto",
       "received": "Recibido",
       "needsCustomer": "Elige un cliente para cobrar a fiado.",
@@ -1107,7 +1106,6 @@
       "type": "Tipo de tarjeta",
       "debit": "Débito",
       "credit": "Crédito",
-      "reference": "Folio o últimos 4 (opcional)",
       "debitLong": "Tarjeta débito",
       "creditLong": "Tarjeta crédito"
     },

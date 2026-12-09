@@ -157,8 +157,6 @@ export function CobroDialog({
               <SelectorTipoTarjeta
                 tipo={pagosDivididos.tarjetaTipo}
                 onTipo={pagosDivididos.onTarjetaTipo}
-                referencia={pagosDivididos.referencia}
-                onReferencia={pagosDivididos.onReferencia}
               />
             )}
 

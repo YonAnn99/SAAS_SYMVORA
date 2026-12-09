@@ -1094,7 +1094,6 @@
       "remaining": "Remaining",
       "change": "Change",
       "complete": "Fill rest",
-      "reference": "Receipt no. or last 4 (optional)",
       "amount": "Amount",
       "received": "Received",
       "needsCustomer": "Choose a customer to charge on credit.",
@@ -1107,7 +1106,6 @@
       "type": "Card type",
       "debit": "Debit",
       "credit": "Credit",
-      "reference": "Receipt no. or last 4 (optional)",
       "debitLong": "Debit card",
       "creditLong": "Credit card"
     },

@@ -263,14 +263,12 @@ export default function POSPage() {
   // Cobro dividido y tipo de tarjeta (migracion 161). Un solo metodo sigue siendo
   // el flujo de siempre; con "Tarjeta" se elige debito o credito.
   const [tarjetaTipo, setTarjetaTipo] = useState<TipoTarjeta | null>(null);
-  const [referenciaTarjeta, setReferenciaTarjeta] = useState("");
   const [dividido, setDividido] = useState(false);
   const [lineasPago, setLineasPago] = useState<PagoLinea[]>([]);
   const reiniciarPago = useCallback(() => {
     setSelectedPayment("");
     setMontoRecibido("");
     setTarjetaTipo(null);
-    setReferenciaTarjeta("");
     setDividido(false);
     setLineasPago([]);
   }, []);
@@ -895,8 +893,6 @@ export default function POSPage() {
     total: totalsCobro.total,
     tarjetaTipo,
     onTarjetaTipo: setTarjetaTipo,
-    referencia: referenciaTarjeta,
-    onReferencia: setReferenciaTarjeta,
   };
 
   /**
@@ -985,7 +981,6 @@ export default function POSPage() {
               metodo: "TARJETA",
               tarjetaTipo,
               montoRecibido: "",
-              referencia: referenciaTarjeta,
             })
           : [];
       const pagosCobro = lineasCobro.length > 0 ? pagosParaServidor(totalsCobro.total, lineasCobro) : null;

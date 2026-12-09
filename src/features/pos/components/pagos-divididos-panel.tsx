@@ -31,8 +31,6 @@ export interface PagosDivididosProps {
   /** Tipo de tarjeta del cobro de un solo método. */
   tarjetaTipo: TipoTarjeta | null;
   onTarjetaTipo: (tipo: TipoTarjeta) => void;
-  referencia: string;
-  onReferencia: (valor: string) => void;
 }
 
 const CLAVE_ERROR: Partial<Record<CodigoErrorPagos, string>> = {
@@ -60,13 +58,9 @@ export function casillasDePago(permiteCredito: boolean): Array<{
 export function SelectorTipoTarjeta({
   tipo,
   onTipo,
-  referencia,
-  onReferencia,
 }: {
   tipo: TipoTarjeta | null;
   onTipo: (t: TipoTarjeta) => void;
-  referencia: string;
-  onReferencia: (v: string) => void;
 }) {
   const t = useTranslations("pos.card");
   return (
@@ -87,15 +81,6 @@ export function SelectorTipoTarjeta({
           </Button>
         ))}
       </div>
-      <input
-        type="text"
-        inputMode="numeric"
-        maxLength={40}
-        value={referencia}
-        onChange={(e) => onReferencia(e.target.value)}
-        placeholder={t("reference")}
-        className="flex h-8 w-full rounded-md border border-input bg-transparent px-3 text-xs max-lg:h-11 max-lg:rounded-xl max-lg:text-sm shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-      />
     </div>
   );
 }
@@ -166,16 +151,6 @@ export function PagosDivididosPanel({
                 {t("split.complete")}
               </Button>
             </div>
-            {metodo === "TARJETA" && linea && montoDe(linea.monto) !== null && (
-              <input
-                type="text"
-                maxLength={40}
-                value={linea.referencia ?? ""}
-                onChange={(e) => cambiar(metodo, tarjetaTipo, { referencia: e.target.value })}
-                placeholder={t("split.reference")}
-                className="flex h-7 w-full rounded-md border border-input bg-transparent px-2 text-xs max-lg:h-10 max-lg:rounded-xl shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-              />
-            )}
           </div>
         );
       })}
