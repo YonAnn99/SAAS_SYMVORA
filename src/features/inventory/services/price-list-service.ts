@@ -91,7 +91,9 @@ export async function fetchPriceListItems(
       .from("precios_lista")
       .select("*")
       .eq("lista_id", listaId)
-      .order("id")
+      // precios_lista NO tiene columna `id`: su clave es (lista_id, producto_id, variante_id).
+      .order("producto_id")
+      .order("variante_id", { ascending: true, nullsFirst: true })
       .range(desde, hasta)
   );
 }
