@@ -4,6 +4,7 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server.server";
 import { precioCobroCents, precioNivelCobroCents, trasCobrar } from "@/features/payments/promocion";
 import { esNivel, type Nivel } from "@/lib/niveles";
 import { metodoDePagoConekta } from "@/features/payments/metodo-pago-conekta";
+import { cicloYaPagado } from "@/features/payments/ciclo-pagado";
 import { PROMO_META_99 } from "@/lib/pricing";
 
 // Presupuesto de ejecucion explicito. Sin el, una llamada lenta a un tercero
@@ -732,6 +733,21 @@ export async function POST(request: Request) {
       case "subscription.payment_failed": {
         const customerId = data.customer_id;
 
+        // Un cobro RECHAZADO con el periodo ya pagado y vigente no manda la cuenta a mora: el
+        // acceso ya está cubierto hasta `current_period_end`. Caso real: Clarabella Store (9-dic-2026).
+        const { data: subVigente } = await supabase
+          .from("subscriptions")
+          .select("current_period_end")
+          .eq("conekta_customer_id", customerId)
+          .maybeSingle();
+        if (subVigente && cicloYaPagado(subVigente.current_period_end)) {
+          console.warn("[conekta-webhook] cobro rechazado con periodo pagado vigente; estado sin cambios", {
+            cliente: customerId,
+            periodoFin: subVigente.current_period_end,
+          });
+          break;
+        }
+
         await supabase
           .from("subscriptions")
           .update({
@@ -813,18 +829,16 @@ export async function POST(request: Request) {
         // solo se leía `data.customer`, así que un pago por SPEI salía sin registrar.
         const customerId =
           data.customer_info?.customer_id ?? data.customer?.id ?? null;
-        const columnasSub =
-          "id, tenant_id, last_payment_at, billing_period, promo_cobros_restantes, promo_plan, conekta_subscription_id, promo_codigo_campana, nivel, nivel_pendiente";
-
-        let subData: Record<string, any> | null = null;
-        if (customerId) {
-          const { data: porCliente } = await supabase
-            .from("subscriptions")
-            .select(columnasSub)
-            .eq("conekta_customer_id", customerId)
-            .maybeSingle();
-          subData = porCliente;
-        }
+        const { data: porCliente } = customerId
+          ? await supabase
+              .from("subscriptions")
+              .select(
+                "id, tenant_id, last_payment_at, billing_period, promo_cobros_restantes, promo_plan, conekta_subscription_id, promo_codigo_campana, nivel, nivel_pendiente"
+              )
+              .eq("conekta_customer_id", customerId)
+              .maybeSingle()
+          : { data: null };
+        let subData = porCliente;
         // Respaldo: create-checkout inserta la fila de pago con este conekta_order_id;
         // de ahí sale la suscripción aunque la orden no traiga cliente.
         if (!subData) {
@@ -836,7 +850,9 @@ export async function POST(request: Request) {
           if (pagoPendiente?.subscription_id) {
             const { data: porPago } = await supabase
               .from("subscriptions")
-              .select(columnasSub)
+              .select(
+                "id, tenant_id, last_payment_at, billing_period, promo_cobros_restantes, promo_plan, conekta_subscription_id, promo_codigo_campana, nivel, nivel_pendiente"
+              )
               .eq("id", pagoPendiente.subscription_id)
               .maybeSingle();
             subData = porPago;
