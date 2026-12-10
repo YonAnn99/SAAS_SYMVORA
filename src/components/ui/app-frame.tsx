@@ -124,7 +124,7 @@ export function AppFrame({
               className="w-[80px] h-[56px] object-contain brightness-0 invert"
               data-splash-destino="logo"
             />
-            <span data-splash-destino="marca" className="font-bold text-lg tracking-tight text-white">SYMVORA</span>
+            <span data-splash-destino="marca" className="marca-symvora text-lg tracking-tight text-white">SYMVORA</span>
           </a>
 
           <nav className="flex items-center gap-8 text-sm font-medium text-zinc-400">
@@ -155,7 +155,7 @@ export function AppFrame({
         <main
           ref={scrollContainerRef}
           data-audio-scroll-root=""
-          className="flex-1 overflow-y-auto overflow-x-hidden pt-20 lg:pt-28 pb-0 scrollbar-hide relative scroll-smooth"
+          className="tipografia-marca flex-1 overflow-y-auto overflow-x-hidden pt-20 lg:pt-28 pb-0 scrollbar-hide relative scroll-smooth"
         >
           {children}
         </main>

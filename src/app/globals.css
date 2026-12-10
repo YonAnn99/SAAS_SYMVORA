@@ -1276,3 +1276,14 @@ html.dark {
   --sidebar-primary: #7C3AED;
   --sidebar-ring: #7C3AED;
 }
+
+/* Tipografía de marca: Outfit Black (900) en los títulos grandes de la landing y del panel, y en el nombre
+   «SYMVORA». Va fuera de `@layer` a propósito: gana a `font-bold`/`font-semibold` de Tailwind. No aplica a
+   catálogo público, tarjeta, login ni diálogos (no van con `.tipografia-marca`). */
+.tipografia-marca h1,
+.tipografia-marca h2 {
+  font-weight: 900;
+}
+.marca-symvora {
+  font-weight: 900;
+}

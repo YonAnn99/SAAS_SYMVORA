@@ -219,7 +219,7 @@ export default function ResetPasswordPage() {
           width: 100%;
           max-width: 440px;
           box-sizing: border-box;
-          font-family: 'Montserrat', sans-serif;
+          font-family: var(--font-montserrat), 'Montserrat', sans-serif;
           text-align: center;
         }
         .reset-logo {
@@ -265,7 +265,7 @@ export default function ResetPasswordPage() {
           display: inline-block;
           background: #1a1a1a;
           color: #fff;
-          font-family: 'Montserrat', sans-serif;
+          font-family: var(--font-montserrat), 'Montserrat', sans-serif;
           font-size: 13px;
           padding: 12px 24px;
           border: 1px solid transparent;

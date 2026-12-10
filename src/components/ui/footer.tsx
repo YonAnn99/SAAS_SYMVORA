@@ -18,7 +18,7 @@ export default function Footer({ locale = "es" }: { locale?: string }) {
         <div className="col-span-1 md:col-span-2 flex flex-col items-start gap-4">
           <Link href="/" className="flex items-center gap-2">
             <Image src="/symvora-logo.webp" alt="SYMVORA" width={28} height={28} className="dark:invert" />
-            <span className="font-bold text-xl tracking-tight">SYMVORA</span>
+            <span className="marca-symvora text-xl tracking-tight">SYMVORA</span>
           </Link>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-2 max-w-xs">
             Tu sistema todo-en-uno para vender, controlar tu inventario y crecer tu negocio sin complicaciones.

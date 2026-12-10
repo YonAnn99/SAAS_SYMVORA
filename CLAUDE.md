@@ -148,6 +148,11 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     de negro en claro y de blanco en oscuro. El elegido se marca con anillo azul (blanco en oscuro), no con otro color.
   - **Referencias:** «Agregar producto» en Productos y el selector de métodos del cobro del POS
     (`features/pos/components/payment-method-picker.tsx`: Efectivo principal, los demás neutral).
+  - **Tipografía (REGLA):** Outfit en toda la app y la landing (`next/font`, variable). Los títulos grandes (h1/h2) de la
+    landing y del panel van en Black (900) con la clase `.tipografia-marca` del `<main>`, y el nombre «SYMVORA» con
+    `.marca-symvora` (ambas en `globals.css`, sin capa). Montserrat solo en login, registro, restablecer contraseña y
+    la tarjeta de lealtad, por la variable `--font-montserrat` de `next/font`. Nunca cargar fuentes con `@import` de
+    Google Fonts ni agregar otra familia sin acordarlo.
   - Un negocio con tema especial (Armada) cambia solo variables CSS (`[data-tema]` en `globals.css`), no los componentes.
   - Antes de dar por hecho un cambio visual, revísalo en **claro y en oscuro**, en escritorio y en celular.
 - **Otras reglas:**

@@ -148,7 +148,7 @@ function SidebarContent({ collapsed, onCollapsedChange }: SidebarProps) {
             priority
           />
           {!collapsed && (
-            <span className="text-base font-bold tracking-tight whitespace-nowrap text-white xl:text-lg 2xl:text-2xl">
+            <span className="marca-symvora text-base tracking-tight whitespace-nowrap text-white xl:text-lg 2xl:text-2xl">
               SYMVORA
             </span>
           )}

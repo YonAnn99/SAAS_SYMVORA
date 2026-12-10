@@ -29,6 +29,7 @@ import type { CatalogoEncabezado, CatalogoPagina, CatalogoProducto, CatalogoVari
 import { FormularioPedido } from "./formulario-pedido";
 import { Foto, GaleriaProducto } from "./galeria-producto";
 import { almacenDelNavegador, leerPedidosGuardados, type PedidoGuardado } from "../mis-pedidos";
+import { textoDescripcion } from "../descripcion";
 
 /** Categorías visibles antes de «Ver más categorías». */
 const LIMITE_CATEGORIAS = 8;
@@ -206,11 +207,13 @@ export function CatalogoVista({
   const conteo = montado ? conteoPedido(lineas) : 0;
   const estimado = totalEstimado(lineas);
 
+  // «+» agrega de un toque cuando el producto es simple; si tiene opciones, granel o varias fotos, abre el detalle.
   const elegir = (p: CatalogoProducto) => {
-    // Con varias fotos también se abre la hoja: ahí vive la galería. Con una sola, agrega de un toque como siempre.
     if (p.variantes.length > 0 || esFraccionable(p.unidad_medida) || (p.imagenes?.length ?? 0) > 1) setElegido(p);
     else agregar(p, null);
   };
+  // Tocar la tarjeta (foto o nombre) abre el detalle con la descripción, como en Kyte.
+  const verDetalle = (p: CatalogoProducto) => setElegido(p);
 
   return (
     <MonedaCatalogo.Provider value={moneda}>
@@ -357,6 +360,7 @@ export function CatalogoVista({
                     tinta={tinta}
                     enCarrito={montado ? (enCarrito.get(p.id) ?? 0) : 0}
                     onElegir={() => elegir(p)}
+                    onVerDetalle={() => verDetalle(p)}
                   />
                 </li>
               ))}
@@ -379,6 +383,7 @@ export function CatalogoVista({
                   tinta={tinta}
                   enCarrito={montado ? (enCarrito.get(p.id) ?? 0) : 0}
                   onElegir={() => elegir(p)}
+                  onVerDetalle={() => verDetalle(p)}
                 />
               </li>
             ))}
@@ -513,12 +518,14 @@ function TarjetaProducto({
   tinta,
   enCarrito,
   onElegir,
+  onVerDetalle,
 }: {
   producto: CatalogoProducto;
   color: string;
   tinta: string;
   enCarrito: number;
   onElegir: () => void;
+  onVerDetalle: () => void;
 }) {
   const moneda = useContext(MonedaCatalogo);
   const especial = producto.precio_especial ?? null;
@@ -539,12 +546,12 @@ function TarjetaProducto({
     >
       <div className="relative">
         <Foto src={producto.imagen_url} alt={producto.nombre} className="aspect-square w-full" />
-        {conGaleria && producto.disponible && (
+        {producto.disponible && (
           <button
             type="button"
-            onClick={onElegir}
+            onClick={onVerDetalle}
             className="absolute inset-0"
-            aria-label={`Ver fotos de ${producto.nombre}`}
+            aria-label={`Ver detalle de ${producto.nombre}`}
           />
         )}
         {conGaleria && (
@@ -575,7 +582,15 @@ function TarjetaProducto({
         )}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3">
-        <h2 className="line-clamp-2 text-sm leading-snug font-medium">{producto.nombre}</h2>
+        <h2 className="line-clamp-2 text-sm leading-snug font-medium">
+          {producto.disponible ? (
+            <button type="button" onClick={onVerDetalle} className="text-left">
+              {producto.nombre}
+            </button>
+          ) : (
+            producto.nombre
+          )}
+        </h2>
         {contenido && <p className="text-xs text-slate-500">{contenido}</p>}
         {conVariantes && (
           <p className="text-xs text-slate-500">
@@ -681,6 +696,7 @@ function HojaEleccion({
         ? [producto.imagen_url]
         : [];
   const conVariantes = producto.variantes.length > 0;
+  const descripcion = textoDescripcion(producto.descripcion);
   const listo = cantidad != null && (!conVariantes || variante?.disponible);
 
   function mover(delta: number) {
@@ -708,7 +724,15 @@ function HojaEleccion({
     >
       <div className="space-y-4">
         <GaleriaProducto key={galeria.join("|")} imagenes={galeria} alt={producto.nombre} />
-        {producto.descripcion && <p className="text-sm text-slate-600">{producto.descripcion}</p>}
+        {descripcion && (
+          <section aria-labelledby="descripcion-producto">
+            <h3 id="descripcion-producto" className="mb-1.5 flex items-center gap-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: color }} aria-hidden="true" />
+              Descripción
+            </h3>
+            <p className="text-base leading-relaxed whitespace-pre-line break-words text-slate-700">{descripcion}</p>
+          </section>
+        )}
 
         {conVariantes && (
           <fieldset>

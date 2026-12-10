@@ -1,3 +1,4 @@
+import { Montserrat } from "next/font/google";
 import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { getMessages } from "next-intl/server";
 import { notFound } from "next/navigation";
@@ -6,6 +7,9 @@ import type { Metadata } from "next";
 import { routing } from "@/i18n/routing";
 import { SplashEntrada } from "@/components/marketing/splash-entrada";
 import { AjusteTabletHorizontal } from "@/components/ajuste-tablet-horizontal";
+
+// Solo login, registro, restablecer contraseña. Variable: incluye los pesos 300-900 (Black).
+const montserrat = Montserrat({ variable: "--font-montserrat", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
   robots: {
@@ -36,7 +40,7 @@ export default async function AuthLayout({
       {/* Tablet en horizontal = vista de escritorio (ver lib/viewport-tablet.ts). */}
       <AjusteTabletHorizontal />
       <IdiomaHtml locale={locale} />
-      <div className="auth-page-wrapper">
+      <div className={`auth-page-wrapper ${montserrat.variable}`}>
         {children}
       </div>
       <style>{`
