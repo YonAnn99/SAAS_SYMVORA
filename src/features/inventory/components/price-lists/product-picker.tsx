@@ -51,7 +51,7 @@ export function ProductPicker({
   const algunas = marcadas > 0 && !todas;
 
   return (
-    <div className="space-y-2">
+    <div className="flex min-h-0 flex-1 flex-col gap-2">
       <div className="relative">
         <Search className="absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -80,7 +80,7 @@ export function ProductPicker({
         </span>
       </label>
 
-      <div className="max-h-[42vh] overflow-y-auto rounded-lg border border-border">
+      <div className="min-h-0 flex-1 overflow-y-auto rounded-lg border border-border">
         {visibles.length === 0 ? (
           <p className="py-10 text-center text-sm text-muted-foreground">
             {t("noResults")}

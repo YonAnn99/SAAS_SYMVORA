@@ -358,10 +358,11 @@ export default function PriceListDetailPage({
       />
 
       <Dialog open={agregando} onOpenChange={setAgregando}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
+        <DialogContent className="flex max-h-[90dvh] flex-col gap-0 p-0 sm:max-w-lg">
+          <DialogHeader className="shrink-0 px-6 pt-6">
             <DialogTitle className="text-base">{t("detail.addProducts")}</DialogTitle>
           </DialogHeader>
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto px-6 py-4">
           <ProductPicker
             filas={catalogo}
             seleccion={aAgregar}
@@ -385,7 +386,8 @@ export default function PriceListDetailPage({
               })
             }
           />
-          <DialogFooter>
+          </div>
+          <DialogFooter className="shrink-0 border-t px-6 py-4">
             <Button variant="ghost" onClick={() => setAgregando(false)} disabled={saving}>
               {t("cancel")}
             </Button>

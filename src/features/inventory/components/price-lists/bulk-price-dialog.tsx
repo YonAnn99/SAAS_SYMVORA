@@ -69,8 +69,8 @@ export function BulkPriceDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-sm">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[92dvh] flex-col gap-0 p-0 sm:max-w-sm">
+        <DialogHeader className="shrink-0 px-6 pt-6">
           <DialogTitle className="text-base">
             {t("title")}
           </DialogTitle>
@@ -78,6 +78,7 @@ export function BulkPriceDialog({
             {t("desc")}
           </DialogDescription>
         </DialogHeader>
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
 
         <div className="grid grid-cols-2 gap-2">
           {(
@@ -154,7 +155,8 @@ export function BulkPriceDialog({
           })}
         </p>
 
-        <DialogFooter>
+        </div>
+        <DialogFooter className="shrink-0 border-t px-6 py-4">
           <Button
             variant="ghost"
             onClick={() => onOpenChange(false)}
