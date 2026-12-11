@@ -159,3 +159,27 @@ describe("valorParaEditar", () => {
     expect(valorParaEditar(p({ stock_actual: 9 }), "stock_actual")).toBe("9");
   });
 });
+
+describe("código de barras editable en línea", () => {
+  it("parsea recortando espacios; vacío significa quitar el código", () => {
+    expect(parsearCampo("codigo_barras", "  0750123  ")).toEqual({ ok: true, valor: "0750123" });
+    expect(parsearCampo("codigo_barras", "   ")).toEqual({ ok: true, valor: "" });
+  });
+
+  it("rechaza espacios por dentro y códigos demasiado largos", () => {
+    expect(parsearCampo("codigo_barras", "07 50").ok).toBe(false);
+    expect(parsearCampo("codigo_barras", "1".repeat(65)).ok).toBe(false);
+    expect(parsearCampo("codigo_barras", "1".repeat(64)).ok).toBe(true);
+  });
+
+  it("detecta cambio contra un código nulo como vacío", () => {
+    expect(hayCambio(p({ codigo_barras: null }), "codigo_barras", "")).toBe(false);
+    expect(hayCambio(p({ codigo_barras: "0750" }), "codigo_barras", "750")).toBe(true);
+    expect(hayCambio(p({ codigo_barras: "0750" }), "codigo_barras", "0750")).toBe(false);
+  });
+
+  it("muestra el código vacío como cadena vacía para editar", () => {
+    expect(valorParaEditar(p({ codigo_barras: null }), "codigo_barras")).toBe("");
+    expect(valorParaEditar(p({ codigo_barras: "0750" }), "codigo_barras")).toBe("0750");
+  });
+});

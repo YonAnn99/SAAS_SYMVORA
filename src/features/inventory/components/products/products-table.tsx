@@ -39,6 +39,9 @@ import {
   type CampoInline,
 } from "@/features/inventory/inline-edit";
 import { EditableSelectCell, EditableTextCell } from "./editable-cell";
+
+/** Campos de una variante que se editan en la tabla. */
+type CampoInlineVarianteTabla = "precio_venta" | "stock_actual" | "codigo_barras";
 import { FavoriteButton, StockBadge } from "./product-badges";
 import { rangoDePrecio, resumenConVariantes } from "@/features/inventory/resumen-variantes";
 import { ProductSwipeList } from "./product-swipe-list";
@@ -91,7 +94,7 @@ interface ProductsTableProps {
   /** Edicion en la celda de una variante (precio o stock). */
   onInlineSaveVariante?: (
     variante: VarianteProducto,
-    campo: "precio_venta" | "stock_actual",
+    campo: CampoInlineVarianteTabla,
     texto: string
   ) => void | Promise<void>;
   /** Ids de variantes con un guardado en vuelo. */
@@ -186,11 +189,11 @@ export const ProductsTable = memo(function ProductsTable({
     modulos.permite_variantes &&
     (!p.es_servicio || p.permite_variantes);
   // Misma celda editable que los productos, para precio y stock de variante.
-  const celdaVariante = (v: VarianteProducto, campo: "precio_venta" | "stock_actual") => ({
+  const celdaVariante = (v: VarianteProducto, campo: CampoInlineVarianteTabla) => ({
     canEdit: canEdit && Boolean(onInlineSaveVariante),
     saving: guardandoVariantes.has(v.id),
     hint: t("products.inlineEditHint"),
-    value: String(v[campo]),
+    value: campo === "codigo_barras" ? (v.codigo_barras ?? "") : String(v[campo]),
     onCommit: (texto: string) => void onInlineSaveVariante?.(v, campo, texto),
   });
   const conteoVariantes = Object.fromEntries(
@@ -443,11 +446,17 @@ export const ProductsTable = memo(function ProductsTable({
                         <span className="text-muted-foreground/50">—</span>
                       )}
                     </TableCell>
-                    {/* Codigo de barras NO es editable desde aqui: identifica
-                        al producto y un clic accidental lo dejaria sin
-                        escanear. Se cambia desde el boton Editar. */}
+                    {/* Codigo de barras: se edita al dar clic, como el precio. Enter
+                        guarda, Esc cancela; si ya lo usa otro producto o variante,
+                        no se guarda (ver useProducts.handleInlineSave). */}
                     <TableCell className="text-sm font-mono text-muted-foreground @max-3xl:hidden">
-                      {product.codigo_barras || "-"}
+                      <EditableTextCell
+                        {...celda("codigo_barras")}
+                        hint={t("products.inlineBarcodeHint")}
+                        className="font-mono"
+                      >
+                        {product.codigo_barras || "-"}
+                      </EditableTextCell>
                     </TableCell>
                     <TableCell className="text-sm @max-3xl:hidden">
                       <EditableSelectCell
@@ -615,7 +624,13 @@ export const ProductsTable = memo(function ProductsTable({
                         )}
                       </CeldaPlegable>
                       <CeldaPlegable abierta={abierto} celda="@max-3xl:hidden" className="text-[13px] font-mono text-muted-foreground">
-                        {v.codigo_barras || "-"}
+                        <EditableTextCell
+                          {...celdaVariante(v, "codigo_barras")}
+                          hint={t("products.inlineBarcodeHint")}
+                          className="font-mono"
+                        >
+                          {v.codigo_barras || "-"}
+                        </EditableTextCell>
                       </CeldaPlegable>
                       {/* La suya si la tiene (migracion 104); si no, la del
                           producto, en gris. Se cambia en "Editar" de la variante. */}

@@ -321,6 +321,17 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
       variantes activos.
     - Antes era «750» + consecutivo sin verificador; esos códigos viejos se quedan y se imprimen como Code 128.
   - «Generar» en el código de: producto (al editar), tarjeta de variante y `variant-dialog` (`boton-generar-codigo.tsx`).
+  - **Editable al dar clic** (2026-12-10, tabla de Productos y filas de variante; `inline-edit.ts`, `EditableTextCell`): Enter
+    guarda, Esc cancela, vacío quita el código. Antes de guardar se revisa que no lo use otro producto o variante activo
+    (`codigosEnUso`; las variantes NO tienen índice único, la revisión es de la app). El celular edita desde «Editar».
+  - **Acciones en bloque** sobre la selección (`features/inventory/components/products/acciones-masivas.tsx`, solo
+    `inventory.manage`, escritorio y celular):
+    - «Quitar cero inicial»: quita UN 0 al inicio de los códigos de productos y variantes seleccionados; vista previa con
+      choques (`planearQuitarCero`, `lib/codigo-barras.ts`) y RPC `corregir_codigos_barras` (migración 166).
+    - «Eliminar seleccionados»: exige escribir ELIMINAR; RPC `eliminar_productos` (migración 166) borra y ARCHIVA los que
+      tienen historial (FK). Solo borra fotos de los eliminados. Lógica en `services/acciones-masivas-service.ts`.
+  - Importar un inventario otra vez con códigos corregidos DUPLICA productos si no se borra antes: usar «Eliminar seleccionados»
+    o archivar, no reimportar encima.
   - **Etiquetas en PDF:** botón «Etiquetas» en Productos (toma los marcados) → `features/inventory/etiquetas/`.
     - Formatos: hoja carta 3×10 y 4×20; rollo 50×25, 40×30 y 58×40.
     - Barras vectoriales en jsPDF; se imprime al 100 %.

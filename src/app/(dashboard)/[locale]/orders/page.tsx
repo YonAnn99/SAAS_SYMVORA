@@ -141,7 +141,7 @@ function PedidosContenido() {
                     #{p.folio} · {p.cliente_nombre}
                   </span>
                   <span className="block truncate text-xs text-muted-foreground">
-                    {t(`delivery.${p.entrega}`)} ·{" "}
+                    {t(`delivery.${p.entrega}`)} · {p.origen === "pos" ? t("v2.originPos") : t("v2.originCatalog")} ·{" "}
                     {new Date(p.creado_en).toLocaleString(localeIntl(locale), { dateStyle: "short", timeStyle: "short" })}
                   </span>
                 </span>

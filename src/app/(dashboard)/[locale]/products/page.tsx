@@ -30,6 +30,7 @@ import { QuickFilters } from "@/features/inventory/components/products/quick-fil
 import { ProductsFilterDialog } from "@/features/inventory/components/products/products-filter-dialog";
 import { BotonEscanear } from "@/components/escaner/boton-escanear";
 import { BarraProductosMovil } from "@/features/inventory/components/products/barra-productos-movil";
+import { AccionesMasivas } from "@/features/inventory/components/products/acciones-masivas";
 import { BotonActualizar } from "@/components/ui/boton-actualizar";
 import { Button } from "@/components/ui/button";
 
@@ -531,6 +532,21 @@ export default function ProductsPage() {
               {etiquetasNuevas && <EtiquetaNuevo className="ml-0.5" />}
             </Button>
           }
+          acciones={
+            tenantId ? (
+              <AccionesMasivas
+                compacto
+                tenantId={tenantId}
+                seleccion={productosSeleccionados}
+                totalActivos={products.length}
+                puedeGestionar={canManageInventory}
+                onHecho={async () => {
+                  await Promise.all([refetch(), variantes.refetch()]);
+                  limpiarSeleccion();
+                }}
+              />
+            ) : undefined
+          }
           exportar={
             <DataTableToolbar
               data={filteredProducts}
@@ -592,6 +608,18 @@ export default function ProductsPage() {
             </span>
           )}
         </Button>
+        {tenantId && (
+          <AccionesMasivas
+            tenantId={tenantId}
+            seleccion={productosSeleccionados}
+            totalActivos={products.length}
+            puedeGestionar={canManageInventory}
+            onHecho={async () => {
+              await Promise.all([refetch(), variantes.refetch()]);
+              limpiarSeleccion();
+            }}
+          />
+        )}
         <DataTableToolbar
           data={filteredProducts}
           columns={exportColumns}

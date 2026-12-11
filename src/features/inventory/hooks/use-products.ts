@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/supabase/activity-logger";
 import type { Producto } from "../types/inventory.types";
 import {
   archiveProduct,
+  codigosEnUso,
   createProduct,
   deleteProduct,
   esErrorDeHistorial,
@@ -258,6 +259,17 @@ export function useProducts(
       }
       if (!hayCambio(product, campo, parseo.valor)) return;
 
+      // Un codigo que ya usa otro producto o variante activo no se guarda: el
+      // escaner no sabria cual es. (Las variantes no tienen indice unico, asi
+      // que la revision es esta y no la base.)
+      if (campo === "codigo_barras" && parseo.valor !== "") {
+        const usados = await codigosEnUso(product.tenant_id, [parseo.valor as string]);
+        if (usados.has(parseo.valor as string)) {
+          toast.error(te("barcodeDuplicate"));
+          return;
+        }
+      }
+
       // Antes del cambio optimista: con "Todas" y varias sucursales no hay
       // local sobre el que aplicar la diferencia (ver `destinoDeEdicionDeStock`).
       const destino = destinoDeEdicionDeStock(hayVarias, seleccionada);
@@ -298,6 +310,8 @@ export function useProducts(
           // El servidor manda sobre el stock: entre el clic y el guardado
           // pudo entrar una venta del punto de venta.
           void refetch();
+        } else if (campo === "codigo_barras") {
+          await updateProduct(product.id, { codigo_barras: (parseo.valor as string) || null });
         } else {
           await updateProduct(product.id, { [campo]: parseo.valor });
         }

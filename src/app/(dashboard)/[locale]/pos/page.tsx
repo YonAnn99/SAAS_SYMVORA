@@ -33,7 +33,7 @@ import { sucursalDelPos } from "@/features/sucursales/seleccion";
 import { PosSucursalSelector } from "@/features/pos/components/pos-sucursal-selector";
 import { useRouter } from "@/i18n/navigation";
 import { cn } from "@/lib/utils";
-import { esFraccionable, unidadDeVenta } from "@/lib/unidades";
+import { UNIDADES, esFraccionable, unidadDeVenta, type UnidadMedida } from "@/lib/unidades";
 import { cartLineKey } from "@/features/pos/stores/cart";
 import { animarAlCarrito } from "@/features/pos/vuelo-al-carrito";
 import { CantidadDialog } from "@/features/pos/components/cantidad-dialog";
@@ -54,6 +54,10 @@ import { useIsDemo } from "@/hooks/use-is-demo";
 
 import { calculateSaleTotals, completeSale, corregirVenta } from "@/features/pos/services/pos-service";
 import { useCorreccionVenta } from "@/features/pos/hooks/use-correccion-venta";
+import { useEdicionPedido } from "@/features/pos/hooks/use-edicion-pedido";
+import { editarPedido } from "@/features/pedidos/pedidos-service";
+import { codigoDeErrorPedido } from "@/features/pedidos/transiciones";
+import type { Pedido } from "@/features/pedidos/types";
 import type { VentaGuardada } from "@/features/sales/sale-receipt-builder";
 import { avisosCancelacion, type RespuestaCancelacion } from "@/features/sales/cancelar-venta";
 import { Button } from "@/components/ui/button";
@@ -111,6 +115,11 @@ import { fetchRecetasServicios } from "@/features/inventory/services/insumos-ser
 import { InsumosVentaDialog } from "@/features/pos/components/insumos-venta-dialog";
 
 /** Vista del catalogo del POS (agrupada / desglosada), recordada en este navegador. */
+/** La unidad de un renglón de pedido viene como texto de la base: solo se acepta una unidad del catálogo. */
+function unidadDePedido(u: string | null): UnidadMedida {
+  return u && (UNIDADES as readonly string[]).includes(u) ? (u as UnidadMedida) : "PIEZA";
+}
+
 const CLAVE_VISTA_POS = "pos_view_mode";
 const oyentesVistaPos = new Set<() => void>();
 
@@ -381,6 +390,105 @@ export default function POSPage() {
     setSelectedPriceList(SIN_LISTA);
     setMontoRecibido("");
   }, [terminarCorreccion, clearCart]);
+
+  // Editar los productos de un pedido (Pedidos → «Editar productos»): el carrito recibe sus renglones y
+  // se guarda con editar_pedido. NO se cobra aquí: el pago se marca desde Pedidos. Los precios son los del
+  // catálogo (la base los recalcula al guardar), así que aquí solo se muestran los del catálogo de hoy.
+  const tEdicion = useTranslations("pos.pedido.edit");
+  const cargarEdicion = useCallback(
+    (pedido: Pedido) => {
+      clearCart();
+      lealtad.soltar();
+      setIncludeIva(false);
+      // Editar no vende ni descuenta stock: se cargan TODOS los renglones del pedido. El catálogo del POS
+      // solo trae lo que tiene existencias en la sucursal; un producto sin existencias (o archivado) se
+      // carga con los datos del propio pedido, y al guardar el servidor dice si ya no se puede.
+      const sinCatalogo: string[] = [];
+      for (const r of pedido.pedido_items) {
+        if (!r.producto_id) {
+          sinCatalogo.push(r.nombre);
+          continue;
+        }
+        const product = products.find((p) => p.id === r.producto_id) ?? null;
+        if (product) {
+          const variant = r.variante_id
+            ? (variantsByProduct[product.id] ?? []).find((v) => v.id === r.variante_id) ?? null
+            : null;
+          if (!r.variante_id || variant) {
+            addItem({
+              productId: product.id,
+              varianteId: variant?.id ?? null,
+              varianteLabel: variant ? variantLabel(variant) : null,
+              nombre: product.nombre,
+              cantidad: Number(r.cantidad),
+              precioUnitario: variant ? variantPrice(variant, product) : product.precio_venta,
+              descuento: 0,
+              unidad_medida: unidadDeVenta(product, variant),
+            });
+            continue;
+          }
+        }
+        sinCatalogo.push(r.nombre);
+        addItem({
+          productId: r.producto_id,
+          varianteId: r.variante_id,
+          varianteLabel: r.variante ?? null,
+          nombre: r.nombre,
+          cantidad: Number(r.cantidad),
+          precioUnitario: Number(r.precio_unitario),
+          descuento: 0,
+          unidad_medida: unidadDePedido(r.unidad),
+        });
+      }
+      if (sinCatalogo.length > 0) {
+        toast.warning(tEdicion("missing", { productos: sinCatalogo.join(", ") }), { duration: 12000 });
+      }
+    },
+    [clearCart, lealtad, products, variantsByProduct, addItem, setIncludeIva, tEdicion]
+  );
+  const { edicion, terminar: terminarEdicion } = useEdicionPedido(
+    usuarioContexto || null,
+    !loadingProducts && carritoRestaurado,
+    cargarEdicion
+  );
+  const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+  const salirDeEdicion = useCallback(() => {
+    terminarEdicion();
+    clearCart();
+  }, [terminarEdicion, clearCart]);
+  const guardarEdicionPedido = async (): Promise<void> => {
+    if (!edicion || guardandoEdicion) return;
+    if (items.length === 0) {
+      toast.error(t("pos.emptyCart"));
+      return;
+    }
+    setGuardandoEdicion(true);
+    try {
+      await editarPedido(
+        edicion.pedidoId,
+        items.map((i) => ({ producto_id: i.productId, variante_id: i.varianteId, cantidad: i.cantidad }))
+      );
+      toast.success(tEdicion("saved", { folio: edicion.folio }));
+      terminarEdicion();
+      clearCart();
+      router.push("/orders");
+    } catch (error) {
+      const texto = (error as { message?: string } | null)?.message ?? "";
+      toast.error(t(`pos.pedido.errors.${codigoDeErrorPedido(texto)}`));
+    } finally {
+      setGuardandoEdicion(false);
+    }
+  };
+  // Con una edición en curso, «Cobrar» guarda los cambios del pedido en vez de abrir el cobro.
+  const abrirCobroOGuardar = () => {
+    if (edicion) void guardarEdicionPedido();
+    else setCobroAbierto(true);
+  };
+  const etiquetaCobroEdicion = edicion
+    ? guardandoEdicion
+      ? tEdicion("saving")
+      : tEdicion("save")
+    : undefined;
 
   const conTerminal = selectedPayment === "TARJETA_TERMINAL";
   // El premio en los renglones, SOLO para mostrar el total que cobrara el
@@ -919,6 +1027,7 @@ export default function POSPage() {
       toast.error(mensaje);
       throw new Error(mensaje);
     };
+    if (edicion) fallar(tEdicion("useSaveButton"));
     if (items.length === 0) fallar(t("pos.emptyCart"));
     if (!dividido && !selectedPayment) fallar(t("pos.msg.selectPayment"));
     if (dividido) {
@@ -1293,6 +1402,18 @@ export default function POSPage() {
           de ~1280 px (laptops con la escala de Windows al 125 %). */}
       <div className="flex-1 flex flex-col gap-3 lg:gap-4 min-h-0 min-w-0">
         {/* Corrigiendo una venta (137): a la vista mientras dure. */}
+        {edicion && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-border bg-muted px-3 py-2 text-xs text-foreground"
+          >
+            <PencilLine className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 flex-1">{tEdicion("banner", { folio: edicion.folio })}</span>
+            <Button variant="ghost" size="sm" className="h-7 shrink-0 text-xs" onClick={salirDeEdicion}>
+              {tEdicion("exit")}
+            </Button>
+          </div>
+        )}
         {correccion && (
           <div
             role="status"
@@ -1404,8 +1525,9 @@ export default function POSPage() {
           onUpdateQuantity={updateQuantity}
           onRemove={removeItem}
           onToggleIva={setIncludeIva}
-          onAbrirCobro={() => setCobroAbierto(true)}
-          puedeCobrar={items.length > 0}
+          onAbrirCobro={abrirCobroOGuardar}
+              etiquetaCobro={etiquetaCobroEdicion}
+          puedeCobrar={items.length > 0 && !guardandoEdicion}
           onClearCart={clearCart}
         />
       </div>
@@ -1444,8 +1566,9 @@ export default function POSPage() {
               onUpdateQuantity={updateQuantity}
               onRemove={removeItem}
               onToggleIva={setIncludeIva}
-              onAbrirCobro={() => setCobroAbierto(true)}
-              puedeCobrar={items.length > 0}
+              onAbrirCobro={abrirCobroOGuardar}
+              etiquetaCobro={etiquetaCobroEdicion}
+              puedeCobrar={items.length > 0 && !guardandoEdicion}
               onClearCart={clearCart}
             />
           </div>
@@ -1457,7 +1580,7 @@ export default function POSPage() {
         onOpenChange={setCobroAbierto}
         total={totalsCobro.total}
         itemCount={itemCount}
-        accionesExtra={guardarPedidoPos}
+        accionesExtra={edicion ? undefined : guardarPedidoPos}
         paymentMethods={paymentMethods}
         selectedPayment={selectedPayment}
         onSelectPayment={(key) => {

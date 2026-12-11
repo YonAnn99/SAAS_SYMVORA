@@ -20,7 +20,7 @@ import {
 } from "../services/variant-service";
 import { etiquetaAtributos } from "../atributos-variante";
 import { esUltimaVarianteActiva, type ProductoDeLaVariante } from "../archivar-variante";
-import { esErrorDeHistorial } from "../services/product-service";
+import { codigosEnUso, esErrorDeHistorial } from "../services/product-service";
 import { useConfirmar } from "@/components/ui/confirmar";
 import {
   fetchVariantesFavoritas,
@@ -31,7 +31,7 @@ import { createAdjustment } from "../services/inventory-adjustment-service";
 import { deltaStock, parsearCampo } from "../inline-edit";
 
 /** Lo que se edita en la celda de una variante en el catalogo. */
-export type CampoInlineVariante = "precio_venta" | "stock_actual";
+export type CampoInlineVariante = "precio_venta" | "stock_actual" | "codigo_barras";
 import { useSucursal } from "@/contexts/sucursal-context";
 import { destinoPorDefecto } from "@/features/sucursales/seleccion";
 import {
@@ -434,6 +434,41 @@ export function useVariants(
       const parseo = parsearCampo(campo, texto);
       if (!parseo.ok) {
         toast.error(parseo.error);
+        return;
+      }
+      if (campo === "codigo_barras") {
+        // Mismo criterio que el producto: sin indice unico en variantes, la
+        // revision de uso es esta. Vacio = quitar el codigo.
+        const nuevo = parseo.valor as string;
+        if ((variant.codigo_barras ?? "") === nuevo) return;
+        if (nuevo !== "") {
+          const usados = await codigosEnUso(variant.tenant_id, [nuevo]);
+          if (usados.has(nuevo)) {
+            toast.error(te("barcodeDuplicate"));
+            return;
+          }
+        }
+        const anteriorCodigo = variant.codigo_barras;
+        setVariants((prev) =>
+          prev.map((v) => (v.id === variant.id ? { ...v, codigo_barras: nuevo || null } : v))
+        );
+        setGuardandoVariantes((prev) => new Set(prev).add(variant.id));
+        try {
+          await updateVariantCampos(variant.id, { codigo_barras: nuevo || null });
+          void refetch();
+          onCambio?.();
+        } catch (error: unknown) {
+          setVariants((prev) =>
+            prev.map((v) => (v.id === variant.id ? { ...v, codigo_barras: anteriorCodigo } : v))
+          );
+          toast.error(mensajeDeError(error, te));
+        } finally {
+          setGuardandoVariantes((prev) => {
+            const sig = new Set(prev);
+            sig.delete(variant.id);
+            return sig;
+          });
+        }
         return;
       }
       const valor = parseo.valor as number;

@@ -244,3 +244,71 @@ export function dibujarCodigo(codigo: string | null | undefined): CodigoDibujabl
   const m = modulosCode128(c);
   return { simbologia, modulos: m.length, barras: barrasDeModulos(m, () => false), texto: c };
 }
+
+// ---------------------------------------------------------------------------
+// Corrección de códigos con un 0 de más al inicio (importaciones de inventario)
+// ---------------------------------------------------------------------------
+
+/**
+ * Quita UN cero inicial. Devuelve el código nuevo, o `null` si no hay nada
+ * que quitar (no empieza con 0, o quedaría vacío). Solo un cero: "00750" pasa
+ * a "0750", y el segundo se corrige en otra ronda si hace falta.
+ */
+export function quitarCeroInicial(codigo: string | null | undefined): string | null {
+  const c = (codigo ?? "").trim();
+  if (c.length < 2 || c[0] !== "0") return null;
+  return c.slice(1);
+}
+
+export interface ItemCodigo {
+  id: string;
+  tipo: "producto" | "variante";
+  nombre: string;
+  codigo: string | null;
+}
+
+export interface CambioCodigo {
+  item: ItemCodigo;
+  nuevo: string;
+}
+
+export interface PlanQuitarCero {
+  /** Se pueden aplicar: el código nuevo no lo usa nadie más. */
+  cambiar: CambioCodigo[];
+  /** El código nuevo ya existe (activo) o lo reclama otro cambio: no se toca. */
+  choques: CambioCodigo[];
+  /** No empiezan con 0 (o quedarían vacíos): no hay nada que hacer. */
+  sinCambio: ItemCodigo[];
+}
+
+/**
+ * Arma el plan de «quitar cero inicial». `activos` son TODOS los códigos en
+ * uso del negocio (productos y variantes activos, incluidos los seleccionados):
+ * si el código nuevo ya está en esa lista, chocaría con algo existente. Dos
+ * cambios que apuntan al mismo código también chocan entre sí.
+ */
+export function planearQuitarCero(
+  items: readonly ItemCodigo[],
+  activos: readonly string[]
+): PlanQuitarCero {
+  const enUso = new Set(activos.map((c) => c.trim()).filter(Boolean));
+  const reclamados = new Map<string, number>();
+  const plan: PlanQuitarCero = { cambiar: [], choques: [], sinCambio: [] };
+
+  const candidatos: CambioCodigo[] = [];
+  for (const item of items) {
+    const nuevo = quitarCeroInicial(item.codigo);
+    if (nuevo === null) {
+      plan.sinCambio.push(item);
+    } else {
+      candidatos.push({ item, nuevo });
+      reclamados.set(nuevo, (reclamados.get(nuevo) ?? 0) + 1);
+    }
+  }
+
+  for (const cambio of candidatos) {
+    const choca = enUso.has(cambio.nuevo) || (reclamados.get(cambio.nuevo) ?? 0) > 1;
+    (choca ? plan.choques : plan.cambiar).push(cambio);
+  }
+  return plan;
+}

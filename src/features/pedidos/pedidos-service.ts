@@ -42,6 +42,30 @@ export async function fetchPedidos(tenantId: string): Promise<Pedido[]> {
   }));
 }
 
+/** Un solo pedido (para cargarlo en el POS al editar). Mismo mapeo que `fetchPedidos`. */
+export async function fetchPedidoPorId(id: string): Promise<Pedido | null> {
+  const { data, error } = await createSupabaseBrowserClient()
+    .from("pedidos_catalogo")
+    .select(COLUMNAS)
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  const f = data as unknown as Record<string, unknown>;
+  return {
+    ...(f as unknown as Pedido),
+    estado: (ESTADOS_BASE.includes(f.estado as EstadoBase) ? f.estado : "nuevo") as EstadoBase,
+    total: Number(f.total),
+    costo_envio: costoEnvioDeBase(f.costo_envio),
+    origen: f.origen === "pos" ? "pos" : "catalogo",
+    pedido_items: ((f.pedido_items as Pedido["pedido_items"] | null) ?? []).map((i) => ({
+      ...i,
+      cantidad: Number(i.cantidad),
+      precio_unitario: Number(i.precio_unitario),
+    })),
+  };
+}
+
 /** Los estados propios del negocio (los crea la primera vez que se abre el módulo). */
 export async function fetchEstadosPedido(tenantId: string): Promise<EstadoPropio[]> {
   const supabase = createSupabaseBrowserClient();

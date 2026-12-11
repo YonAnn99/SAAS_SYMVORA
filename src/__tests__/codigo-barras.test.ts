@@ -109,3 +109,69 @@ describe("simbologiaPara / dibujarCodigo", () => {
     expect(dibujarCodigo(null)).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Quitar el 0 inicial en bloque (importaciones con un cero de mas)
+// ---------------------------------------------------------------------------
+import { planearQuitarCero, quitarCeroInicial, type ItemCodigo } from "@/lib/codigo-barras";
+
+describe("quitarCeroInicial", () => {
+  it("quita exactamente un cero inicial", () => {
+    expect(quitarCeroInicial("07501234567890")).toBe("7501234567890");
+    expect(quitarCeroInicial("00750")).toBe("0750");
+  });
+
+  it("no toca codigos que no empiezan con 0", () => {
+    expect(quitarCeroInicial("7501234567890")).toBeNull();
+    expect(quitarCeroInicial("PROD-01")).toBeNull();
+  });
+
+  it("no deja un codigo vacio ni nulo", () => {
+    expect(quitarCeroInicial("0")).toBeNull();
+    expect(quitarCeroInicial("")).toBeNull();
+    expect(quitarCeroInicial(null)).toBeNull();
+    expect(quitarCeroInicial(undefined)).toBeNull();
+  });
+
+  it("recorta espacios antes de decidir", () => {
+    expect(quitarCeroInicial("  0750 ")).toBe("750");
+  });
+});
+
+describe("planearQuitarCero", () => {
+  const item = (id: string, codigo: string | null, tipo: "producto" | "variante" = "producto"): ItemCodigo => ({
+    id,
+    tipo,
+    nombre: `Item ${id}`,
+    codigo,
+  });
+
+  it("separa cambios, choques con activos y sin cambio", () => {
+    const plan = planearQuitarCero(
+      [item("a", "0111"), item("b", "0222"), item("c", "9999")],
+      ["0111", "0222", "9999", "222"] // "222" ya existe (activo): b choca
+    );
+    expect(plan.cambiar.map((c) => c.item.id)).toEqual(["a"]);
+    expect(plan.cambiar[0].nuevo).toBe("111");
+    expect(plan.choques.map((c) => c.item.id)).toEqual(["b"]);
+    expect(plan.sinCambio.map((i) => i.id)).toEqual(["c"]);
+  });
+
+  it("dos cambios que apuntan al mismo codigo chocan entre si", () => {
+    // Dos items con el mismo "0111" quedarian ambos en "111": ninguno cambia.
+    const plan = planearQuitarCero([item("a", "0111"), item("b", "0111")], []);
+    expect(plan.cambiar).toHaveLength(0);
+    expect(plan.choques.map((c) => c.item.id).sort()).toEqual(["a", "b"]);
+  });
+
+  it("una variante activa ocupa su codigo igual que un producto", () => {
+    const plan = planearQuitarCero([item("p", "0555")], ["555"]);
+    expect(plan.choques.map((c) => c.item.id)).toEqual(["p"]);
+  });
+
+  it("la lista de activos puede incluir el propio codigo sin chocar consigo mismo", () => {
+    // El codigo "0111" en uso por el propio item no impide quitarle el cero.
+    const plan = planearQuitarCero([item("a", "0111")], ["0111"]);
+    expect(plan.cambiar.map((c) => c.nuevo)).toEqual(["111"]);
+  });
+});

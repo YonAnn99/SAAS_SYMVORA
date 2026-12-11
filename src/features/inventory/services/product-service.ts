@@ -34,7 +34,7 @@ export interface ProductInput {
  * De una tanda de codigos, los que ya usa un producto o una variante activos
  * del negocio (los archivados no reservan su codigo, migraciones 102 y 110).
  */
-async function codigosEnUso(tenantId: string, codigos: string[]): Promise<Set<string>> {
+export async function codigosEnUso(tenantId: string, codigos: string[]): Promise<Set<string>> {
   const supabase = createSupabaseBrowserClient();
   const [productos, variantes] = await Promise.all([
     supabase
@@ -230,7 +230,8 @@ export async function crearProductoConVariantes(
  */
 export async function updateProduct(
   productId: string,
-  input: Partial<ProductInput>
+  // El codigo puede vaciarse (NULL): la edicion express lo permite.
+  input: Partial<Omit<ProductInput, "codigo_barras">> & { codigo_barras?: string | null }
 ): Promise<void> {
   const supabase = createSupabaseBrowserClient();
   const { error } = await supabase

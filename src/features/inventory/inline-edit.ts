@@ -14,18 +14,21 @@ import { UNIDADES_FISICAS } from "@/lib/unidades";
 import { unidadesOfrecidas, type Modulos } from "@/lib/modulos";
 
 /**
- * Los cuatro campos que se pueden tocar desde la tabla.
+ * Los campos que se pueden tocar desde la tabla.
  *
- * Codigo de barras queda fuera a proposito: identifica el producto y un clic
- * accidental lo dejaria sin escanear. Margen y Estado tampoco estan aqui
- * porque NO SON COLUMNAS: se calculan en el cliente a partir del precio, el
- * costo y el stock minimo, asi que se recalculan solos al editar los demas.
+ * El codigo de barras SI entra (2026-12-10): un inventario importado con un 0
+ * de mas al inicio no escanea, y editar producto por producto no escala. Un
+ * clic accidental se evita porque Esc cancela y, sin cambio, no se guarda; y
+ * antes de guardar se revisa que el codigo no lo use otro producto o variante.
+ * Margen y Estado NO estan aqui porque no son columnas: se calculan en el
+ * cliente a partir del precio, el costo y el stock minimo.
  */
 export type CampoInline =
   | "nombre"
   | "unidad_medida"
   | "precio_venta"
-  | "stock_actual";
+  | "stock_actual"
+  | "codigo_barras";
 
 export type ValorInline = string | number;
 
@@ -72,6 +75,15 @@ export type Parseo =
  * precio, cambia en los dos sitios a la vez.
  */
 export function parsearCampo(campo: CampoInline, texto: string): Parseo {
+  if (campo === "codigo_barras") {
+    // Vacio = quitar el codigo (la base lo guarda como NULL). Sin espacios
+    // por dentro: un lector de codigos no los produce.
+    const limpio = texto.trim();
+    if (limpio.length > 64) return { ok: false, error: "El código es demasiado largo" };
+    if (/\s/.test(limpio)) return { ok: false, error: "El código no puede tener espacios" };
+    return { ok: true, valor: limpio };
+  }
+
   if (campo === "nombre" || campo === "unidad_medida") {
     const r = productSchema.shape[campo].safeParse(texto.trim());
     return r.success
@@ -104,6 +116,7 @@ export function hayCambio(
   campo: CampoInline,
   valor: ValorInline
 ): boolean {
+  if (campo === "codigo_barras") return (producto.codigo_barras ?? "") !== valor;
   return producto[campo] !== valor;
 }
 
@@ -125,5 +138,6 @@ export function valorParaEditar(
   producto: Producto,
   campo: CampoInline
 ): string {
+  if (campo === "codigo_barras") return producto.codigo_barras ?? "";
   return String(producto[campo]);
 }

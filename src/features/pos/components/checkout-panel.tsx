@@ -31,6 +31,8 @@ interface CheckoutPanelProps {
   onAbrirCobro: () => void;
   /** Sin productos no hay qué cobrar: el botón sale deshabilitado. */
   puedeCobrar: boolean;
+  /** Texto del botón cuando no es un cobro (p. ej. guardar cambios de un pedido). */
+  etiquetaCobro?: string;
   onClearCart: () => void;
 
   /** Debajo del selector de cliente: la tarjeta de lealtad de la venta. */
@@ -65,6 +67,7 @@ export function CheckoutPanel({
   onToggleIva,
   onAbrirCobro,
   puedeCobrar,
+  etiquetaCobro,
   onClearCart,
   bajoCliente,
   accionesExtra,
@@ -126,9 +129,10 @@ export function CheckoutPanel({
           disabled={!puedeCobrar}
           onClick={onAbrirCobro}
         >
-          {hayArticulos
-            ? t("pos.checkout.charge", { total: formatear(totals.total) })
-            : t("pos.checkout.chargeEmpty")}
+          {etiquetaCobro ??
+            (hayArticulos
+              ? t("pos.checkout.charge", { total: formatear(totals.total) })
+              : t("pos.checkout.chargeEmpty"))}
         </SpecularActionButton>
       </div>
     </div>

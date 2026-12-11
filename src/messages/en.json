@@ -463,6 +463,7 @@
     },
     "margin": "Margin",
     "inlineEditHint": "Click to edit. Enter saves, Esc cancels",
+    "inlineBarcodeHint": "Click to edit the barcode. Leave empty to remove it. Enter saves, Esc cancels",
     "inlineUnitHint": "Click to change the unit",
     "page": {
       "colName": "Name",
@@ -1067,6 +1068,31 @@
         "adding": "Adding...",
         "continueN": "Continue ({n})"
       }
+    },
+    "acciones": {
+      "ceroTitulo": "Remove the leading 0 from barcodes",
+      "ceroBoton": "Remove leading zero",
+      "ceroDescripcion": "One leading 0 is removed from the barcode of the selected products and variants. If the new code is already used by another product, that one is not changed.",
+      "cargando": "Checking codes…",
+      "ceroCambian": "{count} codes will change",
+      "ceroChocan": "{count} will not change because the new code is already used by another product:",
+      "ceroSinCambio": "{count} do not start with 0 and are left alone.",
+      "ceroNada": "No code in the selection starts with 0.",
+      "ceroAplicar": "Apply to {count}",
+      "ceroHecho": "{count} codes corrected",
+      "ceroOmitidosBase": "{count} were skipped on save because another change took the code first",
+      "eliminarTitulo": "Delete selected",
+      "eliminarBoton": "Delete ({count})",
+      "eliminarDescripcion": "You are about to delete {count} selected products. Those with sales, purchases or movements are archived (restore them from Archived); the rest are deleted and cannot be undone.",
+      "eliminarVaciaCatalogo": "You are selecting the whole catalog: confirming empties the active products.",
+      "eliminarArchivos": "Photos of the deleted products are deleted too.",
+      "eliminarEscribe": "Type {palabra} to confirm",
+      "eliminarConfirmar": "Delete {count}",
+      "eliminarHecho": "{eliminados} deleted, {archivados} archived",
+      "aplicando": "Applying…",
+      "borrando": "Deleting…",
+      "cancelar": "Cancel",
+      "error": "The action could not be completed. Try again."
     }
   },
   "pos": {
@@ -1391,6 +1417,17 @@
       "saved": "Order #{folio} saved. Charge it from Orders when it's paid.",
       "needName": "Enter the customer's name",
       "needAddress": "Enter the delivery address",
+      "edit": {
+        "banner": "Editing order #{folio}. Prices are the catalog's when you save.",
+        "exit": "Leave editing",
+        "save": "Save order changes",
+        "saving": "Saving…",
+        "saved": "Order #{folio} updated",
+        "missing": "These products are not available to sell right now (out of stock or archived). They were loaded as in the order; if they can no longer be saved, remove them: {productos}",
+        "notEditable": "That order can no longer be edited (paid, delivered or canceled).",
+        "loadError": "The order could not be loaded for editing.",
+        "useSaveButton": "You are editing an order: use “Save order changes”."
+      },
       "errors": {
         "noStock": "Some product is no longer available.",
         "plan": "Your plan does not include orders.",
@@ -2799,6 +2836,8 @@
       "paid": "Paid",
       "unpaid": "To collect",
       "fromPos": "Created at the point of sale",
+      "originPos": "Point of sale",
+      "originCatalog": "Catalog",
       "customerMessage": "Message for the customer (shown in their tracking)",
       "internalNote": "Internal note (team only)",
       "saveNotes": "Save messages",

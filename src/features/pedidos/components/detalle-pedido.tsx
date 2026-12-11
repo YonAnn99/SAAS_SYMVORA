@@ -1,28 +1,27 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Loader2, MessageCircle, Minus, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { Loader2, MessageCircle, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { usePermissions } from "@/hooks/use-permissions";
 import { useMoneda } from "@/hooks/use-moneda";
+import { useCurrentTenant } from "@/hooks/use-current-tenant";
+import { useRouter } from "@/i18n/navigation";
 import { localeIntl } from "@/lib/idioma";
 import { formatearCantidad } from "@/lib/unidades";
-import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { urlCatalogo } from "@/features/catalogo/slug";
 import { costoEnvioDeBase } from "@/features/catalogo/envio";
+import { guardarEdicion } from "../edicion-pos";
 import {
   aceptarPedido,
   cancelarPedido,
-  editarPedido,
   guardarMensajePedido,
   moverPedidoEstado,
   registrarPagoPedido,
-  type LineaEdicion,
 } from "../pedidos-service";
 import { enlaceWhatsAppCliente, mensajeAlCliente } from "../mensaje-estado";
 import {
@@ -39,13 +38,7 @@ import type { EstadoPropio, Pedido } from "../types";
 import { AdministrarEstados } from "./administrar-estados";
 
 type Metodo = "EFECTIVO" | "TARJETA" | "TRANSFERENCIA";
-type Vista = "detalle" | "pago" | "editar" | "cancelar" | "admin";
-
-interface ProductoBuscado {
-  id: string;
-  nombre: string;
-  precio_venta: number;
-}
+type Vista = "detalle" | "pago" | "cancelar" | "admin";
 
 /**
  * Detalle de un pedido del catálogo (migración 146). Cada acción va por su función de la base: aceptar (valida
@@ -75,6 +68,8 @@ export function DetallePedido({
   const locale = useLocale();
   const { can } = usePermissions();
   const { formatear } = useMoneda();
+  const { userId } = useCurrentTenant();
+  const router = useRouter();
   const [vista, setVista] = useState<Vista>("detalle");
   // Tras cambiar el estado: el enlace de WhatsApp ya escrito para ese estado (null = no hay nada que avisar).
   const [avisoEstado, setAvisoEstado] = useState<string | null>(null);
@@ -84,13 +79,6 @@ export function DetallePedido({
   const [motivo, setMotivo] = useState("");
   const [mensajeCliente, setMensajeCliente] = useState(pedido.mensaje_cliente ?? "");
   const [notaInterna, setNotaInterna] = useState(pedido.nota_interna ?? "");
-  const [lineas, setLineas] = useState<LineaEdicion[]>([]);
-  const [nombresLineas, setNombresLineas] = useState<Record<string, string>>({});
-  const [preciosLineas, setPreciosLineas] = useState<Record<string, number>>({});
-  const [busqueda, setBusqueda] = useState("");
-  const [resultadosBuscados, setResultados] = useState<ProductoBuscado[]>([]);
-  const resultados = busqueda.trim().length >= 2 ? resultadosBuscados : [];
-
   const puedeVender = can("sales.create");
   const disponibles = useMemo(() => estadosDisponibles(pedido, estados), [pedido, estados]);
   const urlSeguimiento = slug && pedido.codigo_seguimiento
@@ -114,43 +102,14 @@ export function DetallePedido({
       )
     : null;
 
-  // Al abrir la edición: los renglones actuales (se llama al cambiar a la vista de edición, no en un efecto).
-  const abrirEditar = () => {
-    setLineas(
-      pedido.pedido_items
-        .filter((i) => i.producto_id)
-        .map((i) => ({ producto_id: i.producto_id as string, variante_id: i.variante_id, cantidad: i.cantidad }))
-    );
-    setNombresLineas(Object.fromEntries(pedido.pedido_items.map((i) => [i.producto_id ?? i.id, i.nombre])));
-    setPreciosLineas(Object.fromEntries(pedido.pedido_items.filter((i) => i.producto_id).map((i) => [i.producto_id as string, i.precio_unitario])));
-    setVista("editar");
+  // «Editar productos» se hace en el ticket del POS (igual que corregir una venta): aquí solo se
+  // deja la edición pendiente y se abre el POS, que carga los renglones y guarda con editar_pedido.
+  const irAEditarEnPos = () => {
+    if (!userId) return;
+    guardarEdicion({ pedidoId: pedido.id, folio: pedido.folio, userId });
+    onCerrar();
+    router.push("/pos");
   };
-
-  // Buscador de productos para agregar a la edición (solo productos sin variantes en esta versión).
-  // Con menos de 2 letras no hay resultados: se calculan al mostrar, sin un efecto que los vacíe.
-  useEffect(() => {
-    if (vista !== "editar" || busqueda.trim().length < 2) return;
-    let vigente = true;
-    const timer = window.setTimeout(async () => {
-      const { data } = await createSupabaseBrowserClient()
-        .from("productos")
-        .select("id, nombre, precio_venta")
-        .eq("tenant_id", tenantId)
-        .is("archivado_en", null)
-        .eq("permite_variantes", false)
-        .ilike("nombre", `%${busqueda.trim()}%`)
-        .limit(12);
-      if (vigente) {
-        setResultados(
-          (data ?? []).map((p) => ({ id: p.id as string, nombre: p.nombre as string, precio_venta: Number(p.precio_venta) }))
-        );
-      }
-    }, 250);
-    return () => {
-      vigente = false;
-      window.clearTimeout(timer);
-    };
-  }, [busqueda, vista, tenantId]);
 
   const avisoError = (error: unknown) => {
     const texto = (error as { message?: string } | null)?.message ?? String(error ?? "");
@@ -189,22 +148,12 @@ export function DetallePedido({
     }
   };
 
-  const guardarEdicion = async () => {
-    if (lineas.length === 0) {
-      toast.error(t("v2.editEmpty"));
-      return;
-    }
-    const ok = await ejecutar(() => editarPedido(pedido.id, lineas), t("v2.toast.edited"));
-    if (ok) setVista("detalle");
-  };
-
   const guardarNotas = async () => {
     await ejecutar(() => guardarMensajePedido(pedido.id, mensajeCliente.trim(), notaInterna.trim()), t("v2.toast.notes"));
   };
 
   const fecha = new Date(pedido.creado_en).toLocaleString(localeIntl(locale), { dateStyle: "medium", timeStyle: "short" });
   const colorEstado = pedido.estado_color ?? "#64748B";
-  const totalEditado = lineas.reduce((s, l) => s + (preciosLineas[l.producto_id] ?? 0) * l.cantidad, 0);
 
   return (
     <>
@@ -231,7 +180,9 @@ export function DetallePedido({
                   {pedido.entrega === "domicilio" && pedido.direccion ? `: ${pedido.direccion}` : ""}
                 </p>
                 {pedido.nota && <p className="rounded-md bg-muted px-2.5 py-1.5">{pedido.nota}</p>}
-                {pedido.origen === "pos" && <p className="text-xs text-muted-foreground">{t("v2.fromPos")}</p>}
+                <p className="text-xs text-muted-foreground">
+                  {pedido.origen === "pos" ? t("v2.fromPos") : t("v2.originCatalog")}
+                </p>
               </section>
 
               <section>
@@ -366,69 +317,6 @@ export function DetallePedido({
             </fieldset>
           )}
 
-          {vista === "editar" && (
-            <div className="w-full min-w-0 space-y-3 text-sm">
-              <p className="text-xs text-muted-foreground">{t("v2.editHint")}</p>
-              {pedido.pedido_items.some((i) => i.variante_id) && (
-                <p className="rounded-md bg-muted px-2.5 py-1.5 text-xs">{t("v2.editVariants")}</p>
-              )}
-              <ul className="divide-y divide-border rounded-md border border-border">
-                {lineas.map((l) => (
-                  <li key={l.producto_id} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="min-w-0 flex-1 truncate">{nombresLineas[l.producto_id] ?? l.producto_id}</span>
-                    <span className="flex shrink-0 items-center gap-1">
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setLineas((prev) => prev.map((x) => x.producto_id === l.producto_id ? { ...x, cantidad: Math.max(1, x.cantidad - 1) } : x))} aria-label={t("v2.less")}>
-                        <Minus className="h-3 w-3" />
-                      </Button>
-                      <span className="w-8 text-center">{l.cantidad}</span>
-                      <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => setLineas((prev) => prev.map((x) => x.producto_id === l.producto_id ? { ...x, cantidad: x.cantidad + 1 } : x))} aria-label={t("v2.more")}>
-                        <Plus className="h-3 w-3" />
-                      </Button>
-                      <Button variant="ghost" size="icon" className="h-7 w-7 text-destructive" onClick={() => setLineas((prev) => prev.filter((x) => x.producto_id !== l.producto_id))} aria-label={t("v2.remove")}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </span>
-                  </li>
-                ))}
-                {lineas.length === 0 && <li className="px-3 py-2 text-muted-foreground">{t("v2.editEmpty")}</li>}
-              </ul>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder={t("v2.searchProduct")} className="pl-8" />
-              </div>
-              {resultados.length > 0 && (
-                <ul className="max-h-48 overflow-y-auto rounded-md border border-border">
-                  {resultados.map((p) => (
-                    <li key={p.id}>
-                      <button
-                        type="button"
-                        className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-muted"
-                        onClick={() => {
-                          setNombresLineas((prev) => ({ ...prev, [p.id]: p.nombre }));
-                          setPreciosLineas((prev) => ({ ...prev, [p.id]: p.precio_venta }));
-                          setLineas((prev) => {
-                            const existe = prev.find((x) => x.producto_id === p.id);
-                            return existe
-                              ? prev.map((x) => (x.producto_id === p.id ? { ...x, cantidad: x.cantidad + 1 } : x))
-                              : [...prev, { producto_id: p.id, variante_id: null, cantidad: 1 }];
-                          });
-                          setBusqueda("");
-                        }}
-                      >
-                        <span className="truncate">{p.nombre}</span>
-                        <span className="shrink-0 text-xs text-muted-foreground">{formatear(p.precio_venta)}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-              <p className="flex justify-between font-medium">
-                <span>{t("detail.total")}</span>
-                <span>{formatear(totalEditado)}</span>
-              </p>
-            </div>
-          )}
-
           {vista === "cancelar" && (
             <div className="space-y-3">
               <DialogDescription>{pedido.venta_id ? t("cancel.withSale") : t("cancel.noSale")}</DialogDescription>
@@ -471,7 +359,7 @@ export function DetallePedido({
                   </Button>
                 )}
                 {puedeEditar(pedido) && (
-                  <Button variant="outline" disabled={trabajando} onClick={abrirEditar}>
+                  <Button variant="outline" disabled={trabajando || !userId} onClick={irAEditarEnPos}>
                     <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
                     {t("v2.edit")}
                   </Button>
@@ -492,18 +380,6 @@ export function DetallePedido({
                 <Button className="flex-1" disabled={trabajando} onClick={() => void pagar(Boolean(diferencia))}>
                   {trabajando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {diferencia ? t("confirm.acceptDiff") : t("v2.markPaid")}
-                </Button>
-              </div>
-            )}
-
-            {vista === "editar" && (
-              <div className="flex gap-2">
-                <Button variant="outline" className="flex-1" disabled={trabajando} onClick={() => setVista("detalle")}>
-                  {t("actions.back")}
-                </Button>
-                <Button className="flex-1" disabled={trabajando} onClick={() => void guardarEdicion()}>
-                  {trabajando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {t("v2.saveEdit")}
                 </Button>
               </div>
             )}

@@ -63,6 +63,8 @@ interface BarraProductosMovilProps {
   actualizar?: ReactNode;
   /** Boton "Etiquetas" (imprimir codigos de barras), junto a actualizar. */
   imprimirEtiquetas?: ReactNode;
+  /** Acciones en bloque sobre la seleccion (quitar cero, eliminar). */
+  acciones?: ReactNode;
 }
 
 function Opcion({
@@ -102,6 +104,7 @@ export function BarraProductosMovil({
   exportar,
   actualizar,
   imprimirEtiquetas,
+  acciones,
 }: BarraProductosMovilProps) {
   const t = useTranslations();
   const etiquetas = filtrosAEtiquetas(filters);
@@ -200,6 +203,7 @@ export function BarraProductosMovil({
       </MultiSelect>
       </div>
       {imprimirEtiquetas && <div className="flex shrink-0 [&>button]:h-auto [&>button]:min-h-9">{imprimirEtiquetas}</div>}
+      {acciones && <div className="flex shrink-0 [&>button]:h-auto [&>button]:min-h-9">{acciones}</div>}
       {/* Mismo alto que el campo de filtros (crece con las etiquetas). */}
       {actualizar &&<div className="flex shrink-0 [&>button]:h-auto [&>button]:min-h-9 [&>button]:w-10">{actualizar}</div>}
       </div>
