@@ -19,6 +19,7 @@ import Image from "next/image";
 import { useState } from "react";
 import { useCambioTema } from "@/hooks/use-cambio-tema";
 import { IconoTema } from "@/components/icono-tema";
+import { GorroNavideno } from "@/components/marketing/gorro-navideno";
 import { TutorialTrigger } from "@/components/tutorial/tutorial-trigger";
 import { AprendeTrigger } from "@/components/tutorial/aprende-trigger";
 import { useIsDemo } from "@/hooks/use-is-demo";
@@ -145,10 +146,11 @@ export function Header({ onSearchOpen }: HeaderProps) {
           variant="ghost"
           size="icon"
           onClick={alternar}
-          className="h-9 w-9 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-200"
+          className="relative h-9 w-9 text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-all duration-200"
           aria-label={oscuro ? t("layout.lightMode") : t("layout.darkMode")}
         >
           <IconoTema oscuro={oscuro} montado={montado} />
+          <GorroNavideno oculto={!montado || oscuro} diametro={36} />
         </Button>
 
         {/* Novedades del producto, con imagen (estilo Kyte). */}

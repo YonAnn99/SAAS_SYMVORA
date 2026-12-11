@@ -157,6 +157,13 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
   - **Ícono de la pestaña** (2026-12-10): la S de Symvora sin fondo, blanca con tema oscuro y azul `#1E3A8A` con tema claro
     (`public/icons/favicon-*.png`, enlazados en `layout.tsx`; generados con `node scripts/generate-pwa-icons.mjs --favicon`).
     No volver a poner `src/app/favicon.ico`: Next lo inyecta y tapa los demás.
+  - **Nieve navideña** (2026-12): `lib/nieve-navidena.ts` + `components/marketing/nieve-navidena.tsx`, montada en el layout raíz.
+    Se ve del 1 al 31 de diciembre (CDMX), solo en TEMA OSCURO (en claro se pierde; cambia con un observador de la clase `dark`),
+    no en el POS ni en catálogo/tarjeta/pedido. En la landing se acumula y se dispersa con el scroll; en la app cae más lenta sin acumularse.
+    El botón de tema lleva un gorro de Santa en temporada y en claro (`components/marketing/gorro-navideno.tsx`, usado en `layout/header.tsx`
+    y `marketing/theme-toggle-fab.tsx`), para invitar al oscuro. **Se apaga sola el 2027-01-01. Después de esa fecha, borrar
+    `nieve-navidena.tsx`, `lib/nieve-navidena.ts`, `gorro-navideno.tsx`, `public/navidad/`, `__tests__/nieve-navidena.test.ts`, la línea `<NieveNavidena />`
+    de `app/layout.tsx` y los dos usos de `<GorroNavideno />` (`header.tsx` y `theme-toggle-fab.tsx`, con su import).**
   - Antes de dar por hecho un cambio visual, revísalo en **claro y en oscuro**, en escritorio y en celular.
 - **Otras reglas:**
   - Sin Server Actions: las mutaciones van por el cliente de Supabase o por rutas API.

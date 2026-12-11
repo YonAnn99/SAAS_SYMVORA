@@ -5,6 +5,7 @@ import { Providers } from "./providers";
 import { MarcaAppAndroid } from "@/features/app-android/marca-app-android";
 import { CapturaInstalacion } from "@/features/instalar-app/captura-instalacion";
 import { JsonLd } from "@/components/marketing/json-ld";
+import { NieveNavidena } from "@/components/marketing/nieve-navidena";
 import { getSiteUrl } from "@/lib/site";
 import { scriptSplash } from "@/components/marketing/splash-script";
 import { scriptTemaGuardado } from "@/lib/tema-plan";
@@ -169,6 +170,8 @@ export default function RootLayout({
               de rutas ((dashboard), (auth)) y la app de Android vive en ellos. */}
           <MarcaAppAndroid />
           <CapturaInstalacion />
+          {/* Nieve de temporada (lib/nieve-navidena.ts): se apaga sola el 1 de enero de 2027. */}
+          <NieveNavidena />
           {children}
         </Providers>
         {/* Decide el splash (ver splash-script.ts). Va después del contenido, donde ya está su elemento. */}
