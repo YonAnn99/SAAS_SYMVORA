@@ -80,14 +80,7 @@ describe("acumulación de la nieve", () => {
 import { acumulaNieve } from "@/lib/nieve-navidena";
 
 describe("acumulaNieve", () => {
-  it("solo la landing acumula", () => {
-    expect(acumulaNieve("/es")).toBe(true);
-    expect(acumulaNieve("/en")).toBe(true);
-    expect(acumulaNieve("/")).toBe(true);
-  });
-  it("el panel y las demás páginas no acumulan", () => {
-    for (const ruta of ["/es/dashboard", "/es/products", "/es/login", "/es/aprende"]) {
-      expect(acumulaNieve(ruta), ruta).toBe(false);
-    }
+  it("no acumula en ninguna página: la landing cae igual que el panel", () => {
+    expect(acumulaNieve()).toBe(false);
   });
 });

@@ -64,10 +64,10 @@ export function columnasPara(ancho: number, paso: number): number {
 }
 
 /**
- * La nieve se acumula SOLO en la landing (`/es`, `/en`). En el panel cae y se
- * recicla sin acumularse, para no tapar el trabajo. Recibe la ruta con o sin idioma.
+ * Interruptor de la acumulación. Desactivada en TODAS las páginas (2026-12-11): la landing
+ * se ve igual que el panel, con la nieve cayendo a la velocidad de la app y sin montón en
+ * el borde. Para volver al montón de la landing, devolver `true` cuando `sinIdioma === "/"`.
  */
-export function acumulaNieve(pathname: string): boolean {
-  const sinIdioma = pathname.replace(/^\/(es|en)(?=\/|$)/, "") || "/";
-  return sinIdioma === "/";
+export function acumulaNieve(): boolean {
+  return false;
 }

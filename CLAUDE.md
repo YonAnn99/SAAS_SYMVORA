@@ -159,7 +159,7 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     No volver a poner `src/app/favicon.ico`: Next lo inyecta y tapa los demás.
   - **Nieve navideña** (2026-12): `lib/nieve-navidena.ts` + `components/marketing/nieve-navidena.tsx`, montada en el layout raíz.
     Se ve del 1 al 31 de diciembre (CDMX), solo en TEMA OSCURO (en claro se pierde; cambia con un observador de la clase `dark`),
-    no en el POS ni en catálogo/tarjeta/pedido. En la landing se acumula y se dispersa con el scroll; en la app cae más lenta sin acumularse.
+    no en el POS ni en catálogo/tarjeta/pedido. Hoy cae igual en la landing y en la app, a la velocidad de la app (mitad), sin acumularse en el borde (`acumulaNieve` devuelve `false`; el montón y el dispersarse con el scroll quedan como código dormido por si se quiere reactivar en la landing).
     El botón de tema lleva un gorro de Santa en temporada y en claro (`components/marketing/gorro-navideno.tsx`, usado en `layout/header.tsx`
     y `marketing/theme-toggle-fab.tsx`), para invitar al oscuro. **Se apaga sola el 2027-01-01. Después de esa fecha, borrar
     `nieve-navidena.tsx`, `lib/nieve-navidena.ts`, `gorro-navideno.tsx`, `public/navidad/`, `__tests__/nieve-navidena.test.ts`, la línea `<NieveNavidena />`

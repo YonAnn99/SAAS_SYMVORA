@@ -110,6 +110,8 @@ function nuevoCopo(ancho: number, alto: number, inicial: boolean): Copo {
  * `lib/nieve-navidena.ts`). Canvas fijo sin clics (`pointer-events: none`),
  * detrás de ventanas y avisos. La nieve se acumula en el borde inferior y el
  * dedo la empuja: un toque la aparta y arrastrar hace una ráfaga que la barre.
+ * Hoy no acumula en ninguna página (`acumulaNieve` en `lib/nieve-navidena.ts`):
+ * cae y se recicla a la velocidad de la app.
  * Escucha en `window` con listeners pasivos, así el scroll sigue igual. Se
  * pausa con la pestaña oculta y se apaga con `prefers-reduced-motion`.
  */
@@ -141,7 +143,7 @@ export function NieveNavidena() {
     // Último punto del dedo (y de dónde venía) para medir el arrastre.
     let dedo: { x: number; y: number; px: number; py: number } | null = null;
     // Solo la landing acumula; en el panel la nieve cae y se recicla.
-    const acumula = acumulaNieve(pathname);
+    const acumula = acumulaNieve();
     const factorVelocidad = acumula ? 1 : FACTOR_VELOCIDAD_APP;
     const dispersos: Disperso[] = [];
 
