@@ -1069,6 +1069,17 @@
         "continueN": "Continue ({n})"
       }
     },
+    "totales": {
+      "marcados": "{count, plural, =1 {1 product selected} other {# products selected}}",
+      "filtrados": "{count, plural, =1 {1 product} other {# products}} in the list",
+      "enStock": "In stock",
+      "valorVenta": "Total",
+      "costoStock": "Stock cost",
+      "sinCosto": "{count, plural, =1 {1 without cost, not included} other {# without cost, not included}}",
+      "limpiar": "Clear selection",
+      "abrir": "View inventory totals",
+      "cerrar": "Close totals"
+    },
     "acciones": {
       "ceroTitulo": "Remove the leading 0 from barcodes",
       "ceroBoton": "Remove leading zero",

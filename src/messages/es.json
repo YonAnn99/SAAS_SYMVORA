@@ -1069,6 +1069,17 @@
         "continueN": "Continuar ({n})"
       }
     },
+    "totales": {
+      "marcados": "{count, plural, =1 {1 producto marcado} other {# productos marcados}}",
+      "filtrados": "{count, plural, =1 {1 producto} other {# productos}} en la lista",
+      "enStock": "En stock",
+      "valorVenta": "Total",
+      "costoStock": "Costo de stock",
+      "sinCosto": "{count, plural, =1 {1 sin costo, no incluido} other {# sin costo, no incluidos}}",
+      "limpiar": "Limpiar selección",
+      "abrir": "Ver totales de inventario",
+      "cerrar": "Cerrar totales"
+    },
     "acciones": {
       "ceroTitulo": "Quitar el 0 inicial de los códigos",
       "ceroBoton": "Quitar cero inicial",

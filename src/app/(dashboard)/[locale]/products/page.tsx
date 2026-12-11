@@ -31,6 +31,8 @@ import { ProductsFilterDialog } from "@/features/inventory/components/products/p
 import { BotonEscanear } from "@/components/escaner/boton-escanear";
 import { BarraProductosMovil } from "@/features/inventory/components/products/barra-productos-movil";
 import { AccionesMasivas } from "@/features/inventory/components/products/acciones-masivas";
+import { BarraTotalesInventario } from "@/features/inventory/components/products/barra-totales-inventario";
+import { totalesInventario } from "@/features/inventory/valor-inventario";
 import { BotonActualizar } from "@/components/ui/boton-actualizar";
 import { Button } from "@/components/ui/button";
 
@@ -214,6 +216,12 @@ export default function ProductsPage() {
   const productosSeleccionados = useMemo(
     () => products.filter((p) => seleccionados.has(p.id)),
     [products, seleccionados]
+  );
+  // Barra de totales (como Kyte): lo marcado, o la lista filtrada si no hay nada marcado.
+  const productosParaTotales = productosSeleccionados.length > 0 ? productosSeleccionados : filteredProducts;
+  const totalesInv = useMemo(
+    () => totalesInventario(productosParaTotales, variantesPorProducto),
+    [productosParaTotales, variantesPorProducto]
   );
   // Lo que recibe `ProductsTable` (con `memo`) debe ser ESTABLE entre pintados:
   // si no, la tabla entera se repinta en cada tecla del buscador.
@@ -666,6 +674,16 @@ export default function ProductsPage() {
         guardandoVariantes={variantes.guardandoVariantes}
         onAgregarVariante={agregarVariante}
       />
+
+      {productosParaTotales.length > 0 && (
+        <BarraTotalesInventario
+          totales={totalesInv}
+          cantidad={productosParaTotales.length}
+          marcados={productosSeleccionados.length > 0}
+          mostrarCosto={canManageInventory}
+          onLimpiar={productosSeleccionados.length > 0 ? limpiarSeleccion : undefined}
+        />
+      )}
 
         </TabsContent>
 

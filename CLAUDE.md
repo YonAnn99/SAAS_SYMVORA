@@ -324,6 +324,11 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
   (en variantes también `productos.archivado_en` si se une al producto); el historial no se filtra.
 - **Producto:** foto con la cámara, quitar fondo con PhotoRoom (`PHOTOROOM_API_KEY`, permiso
   `inventory.manage`, rate limit por presupuesto).
+- **Barra de totales de Productos** (2026-12-11, como Kyte; sin migración): al pie del catálogo, de lo marcado o de la
+  lista filtrada: valor de venta, costo de stock y unidades. En celular es un botón flotante a la IZQUIERDA (el «+» del dock va a la
+  derecha) que abre un panel. Cálculo en `features/inventory/valor-inventario.ts` (puro).
+  Servicios no suman; stock negativo cuenta como 0; costo 0 = «sin costo» (no entra en el costo, se avisa aparte: en la base
+  `costo_compra` no admite NULL). El costo solo lo ve quien tiene `inventory.manage`.
 - **Códigos de barras y etiquetas** (2026-11-11, pedido de un cliente; sin migración):
   - `lib/codigo-barras.ts` (puro):
     - Los códigos generados son EAN-13 **«200…»** (prefijo GS1 de uso interno) con verificador, al azar.
