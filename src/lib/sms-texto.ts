@@ -74,10 +74,12 @@ export function textoCorteCajaSMS(valores: ValoresPlantilla<"corte_caja">): stri
   return armar().slice(0, MAX_SMS);
 }
 
+/**
+ * Sin el nombre del cliente final: el SMS pasa por Relayion y el dato personal no debe salir de SYMVORA.
+ */
 export interface ValoresPedidoNuevoSMS {
   folio: number;
   negocio: string;
-  cliente: string;
   entrega: "recoger" | "domicilio";
   /** Monto ya formateado (ej. "$450.00"). */
   total: string;
@@ -91,7 +93,6 @@ export interface ValoresPedidoNuevoSMS {
  */
 export function textoPedidoNuevoSMS(valores: ValoresPedidoNuevoSMS): string {
   let negocio = aGSM7(valores.negocio) || "tu negocio";
-  let cliente = aGSM7(valores.cliente) || "Cliente";
   const total = aGSM7(valores.total) || "$0.00";
   const tipo = valores.entrega === "domicilio" ? "domicilio" : "recoger";
   const enlaceLimpio =
@@ -99,9 +100,8 @@ export function textoPedidoNuevoSMS(valores: ValoresPedidoNuevoSMS): string {
     "symvora.com.mx/es/orders";
 
   const armar = () =>
-    `SYMVORA: Nuevo pedido #${valores.folio} en ${negocio} (${total}, ${tipo}) de ${cliente}. Pedidos: ${enlaceLimpio}`;
+    `SYMVORA: Nuevo pedido #${valores.folio} en ${negocio} (${total}, ${tipo}). Pedidos: ${enlaceLimpio}`;
 
   negocio = recortar(negocio, armar().length - MAX_SMS);
-  cliente = recortar(cliente, armar().length - MAX_SMS);
   return armar().slice(0, MAX_SMS);
 }

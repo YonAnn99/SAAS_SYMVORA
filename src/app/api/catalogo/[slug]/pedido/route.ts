@@ -3,10 +3,8 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server.server";
 import { cabecerasRateLimit, consumirRateLimit, obtenerIpCliente } from "@/lib/rate-limit";
 import { verificarTurnstile } from "@/lib/turnstile.server";
 import { construirCorreoPedidoNuevo, sendCorreoNovedad } from "@/lib/email";
-import { formatMoneda, monedaDe } from "@/lib/money";
-import { getAppUrl } from "@/lib/site";
-import { enviarSMS, smsActivo } from "@/lib/sms-api";
-import { textoPedidoNuevoSMS } from "@/lib/sms-texto";
+import { monedaDe } from "@/lib/money";
+import { enviarSmsPedidoNuevo } from "@/lib/avisos-pedido-sms";
 import { aE164 } from "@/lib/telefono";
 import { nombreAltaValido, limpiarNombre } from "@/features/lealtad/lealtad";
 import { slugValido } from "@/features/catalogo/slug";
@@ -118,15 +116,10 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   return NextResponse.json(resultado);
 }
 
-/** Tope de 10 SMS por hora y negocio para cuidar el cupo mensual de Relayion. */
-const LIMITE_SMS_PEDIDO_POR_HORA = 10;
-
 /**
  * Aviso por correo (y por SMS vía Relayion) cuando entra un pedido nuevo del catálogo en línea.
  * - Correo: a dueños y administradores, tope de 20 por hora y negocio.
- * - SMS (Relayion): al celular del dueño (`SUPER_ADMIN` en `contacto_usuarios`, respetando si apagó avisos)
- *   o, si el dueño no tiene celular en Mi Perfil, al teléfono configurado en `catalogos_en_linea.whatsapp`;
- *   tope de 10 SMS por hora y negocio.
+ * - SMS (Relayion): ver `lib/avisos-pedido-sms.ts` (bandera, destinatario y topes).
  * No se envía a demos (la base ya no admite pedidos ahí).
  */
 async function avisarDuenosDePedido(
@@ -139,7 +132,7 @@ async function avisarDuenosDePedido(
   try {
     const { data: cat } = await supabase
       .from("catalogos_en_linea")
-      .select("tenant_id, whatsapp")
+      .select("tenant_id, whatsapp, sms_pedidos")
       .eq("slug", slug)
       .maybeSingle();
     const tenantId = cat?.tenant_id as string | undefined;
@@ -167,10 +160,9 @@ async function avisarDuenosDePedido(
         total: pedido.total,
         moneda,
       }),
-      enviarSmsPedidoNuevo(supabase, tenantId, listaMiembros, (cat?.whatsapp as string | null) ?? null, {
+      enviarSmsPedidoNuevo(supabase, tenantId, listaMiembros, (cat?.whatsapp as string | null) ?? null, cat?.sms_pedidos === true, {
         folio: pedido.folio,
         negocio: nombreNegocio,
-        cliente,
         entrega,
         total: pedido.total,
         moneda,
@@ -209,63 +201,5 @@ async function enviarCorreoPedidoNuevo(
   const { subject, html } = construirCorreoPedidoNuevo(datos);
   for (const to of destinatarios) {
     await sendCorreoNovedad({ to, nombre: "", negocio: "" }, () => ({ subject, html }));
-  }
-}
-
-async function enviarSmsPedidoNuevo(
-  supabase: ReturnType<typeof createSupabaseServiceRoleClient>,
-  tenantId: string,
-  miembros: Array<{ user_id: string; role: string }>,
-  telefonoCatalogo: string | null,
-  datos: {
-    folio: number;
-    negocio: string;
-    cliente: string;
-    entrega: "recoger" | "domicilio";
-    total: number;
-    moneda: "MXN" | "USD" | "EUR";
-  }
-): Promise<void> {
-  if (!smsActivo()) return;
-
-  const dueno = miembros.find((m) => m.role === "SUPER_ADMIN");
-  let telefonoDestino: string | null = null;
-
-  if (dueno) {
-    const { data: contacto } = await supabase
-      .from("contacto_usuarios")
-      .select("telefono, avisos_whatsapp")
-      .eq("user_id", dueno.user_id)
-      .maybeSingle();
-
-    if (contacto) {
-      // Si el dueño tiene celular registrado pero apagó avisos en Mi Perfil, se respeta.
-      if (!contacto.avisos_whatsapp) return;
-      telefonoDestino = (contacto.telefono as string | null) ?? null;
-    } else {
-      // Sin celular en Mi Perfil: respaldo al número configurado en Catálogo en línea.
-      telefonoDestino = telefonoCatalogo;
-    }
-  } else {
-    telefonoDestino = telefonoCatalogo;
-  }
-
-  if (!telefonoDestino) return;
-
-  const limite = await consumirRateLimit(`sms-pedido:${tenantId}`, LIMITE_SMS_PEDIDO_POR_HORA, 60 * 60);
-  if (!limite.permitido) return;
-
-  const texto = textoPedidoNuevoSMS({
-    folio: datos.folio,
-    negocio: datos.negocio,
-    cliente: datos.cliente,
-    entrega: datos.entrega,
-    total: formatMoneda(datos.total, datos.moneda),
-    enlace: `${getAppUrl()}/es/orders`,
-  });
-
-  const resultado = await enviarSMS(telefonoDestino, texto);
-  if (!resultado.enviado && resultado.motivo === "error") {
-    console.error(`[catalogo/pedido] fallo envio SMS Relayion (${tenantId}): ${resultado.error}`);
   }
 }

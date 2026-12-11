@@ -52,14 +52,13 @@ describe("textoPedidoNuevoSMS", () => {
     const texto = textoPedidoNuevoSMS({
       folio: 14,
       negocio: "Boutique Sofía",
-      cliente: "María López",
       entrega: "domicilio",
       total: "$450.00",
       enlace: "https://app.symvora.com.mx/es/orders",
     });
 
     expect(texto).toBe(
-      "SYMVORA: Nuevo pedido #14 en Boutique Sofia ($450.00, domicilio) de Maria Lopez. Pedidos: app.symvora.com.mx/es/orders"
+      "SYMVORA: Nuevo pedido #14 en Boutique Sofia ($450.00, domicilio). Pedidos: app.symvora.com.mx/es/orders"
     );
     expect(texto.length).toBeLessThanOrEqual(MAX_SMS);
     expect(texto).toMatch(SOLO_GSM7);
@@ -69,7 +68,6 @@ describe("textoPedidoNuevoSMS", () => {
     const texto = textoPedidoNuevoSMS({
       folio: 1892,
       negocio: "Comercializadora de Ropa, Calzado, Maquillaje y Accesorios Finos La Reina del Sur",
-      cliente: "María Guadalupe Fernández de la Garza y Montes de Oca",
       entrega: "recoger",
       total: "$12,480.50",
       enlace: "https://app.symvora.com.mx/es/orders",
@@ -78,6 +76,7 @@ describe("textoPedidoNuevoSMS", () => {
     expect(texto.length).toBeLessThanOrEqual(MAX_SMS);
     expect(texto).toMatch(SOLO_GSM7);
     expect(texto).toContain("#1892");
+    expect(texto).not.toContain("Guadalupe");
     expect(texto).toContain("app.symvora.com.mx/es/orders");
   });
 });
@@ -131,6 +130,15 @@ describe("enviarSMS (Relayion)", () => {
       recipientNumber: "+525512345678",
       body: "SYMVORA: Nuevo pedido #14",
     });
+  });
+
+  it("distingue el cupo mensual agotado (429 MONTHLY_LIMIT_EXCEEDED)", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: { message: "Monthly message limit reached.", code: "MONTHLY_LIMIT_EXCEEDED" } }), {
+        status: 429,
+      })
+    );
+    expect(await enviarSMS("+525512345678", "x")).toMatchObject({ enviado: false, motivo: "limite_mensual" });
   });
 
   it("devuelve el error de Relayion sin lanzar", async () => {

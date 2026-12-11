@@ -10,9 +10,10 @@
 |---|---|---|
 | **Proveedor SMS** | **Relayion** (`POST https://api.relayion.com/api/v1/outbound`) | Reemplaza a Twilio en `src/lib/sms-api.ts`; envía desde tu propia SIM Android sin costos por mensaje de plataforma externa. |
 | **Alcance actual** | **Exclusivamente Nuevo Pedido del Catálogo Virtual** | Protege los **500 SMS/mes** del plan Free de Relayion (se desactivó temporalmente el respaldo SMS en *Corte de caja*). |
+| **Bandera** | Exige `NEXT_PUBLIC_AVISOS_CELULAR=1` (la misma del interruptor «Recibir avisos»): sin ella no sale ningún SMS, aunque exista la llave. |
 | **Destinatario del SMS** | **1°** Celular del dueño (`SUPER_ADMIN` en `contacto_usuarios` / *Mi Perfil*).<br>**2°** Si no registró celular en *Mi Perfil*, usa el número de `catalogos_en_linea.whatsapp`. | Respeta la privacidad: si el dueño apaga el interruptor *"Recibir avisos"* en *Mi Perfil* (`avisos_whatsapp = false`), **no** se le envía SMS. |
-| **Formato del mensaje** | **1 solo segmento GSM-7 (`<= 160` caracteres)** sin tildes ni emojis (conserva la `ñ`). | Un solo acento o emoji fuerza codificación `UCS-2` (70 caracteres por segmento), haciendo que un mensaje cueste 2 o 3 SMS. |
-| **Protección de cuota** | Tope de **10 SMS por hora por negocio** (`sms-pedido:<tenantId>`) | Evita agotar los 500 SMS mensuales o saturar el límite sostenido de Relayion Free (`1 SMS/min`, ráfaga de `5`) ante picos o pruebas repetidas. |
+| **Formato del mensaje** | **1 solo segmento GSM-7 (`<= 160` caracteres)** sin tildes ni emojis (conserva la `ñ`). **Sin el nombre del cliente final** (es un dato personal que no debe pasar por Relayion). | Un solo acento o emoji fuerza codificación `UCS-2` (70 caracteres por segmento), haciendo que un mensaje cueste 2 o 3 SMS. |
+| **Protección de cuota** | **10 SMS por hora por negocio** (`sms-pedido:<tenantId>`), **60 al mes por negocio** (`sms-mes:<tenantId>:<AAAA-MM>`) y **450 al mes en total** (`sms-global:<AAAA-MM>`). | El cupo de 500/mes del plan Free es de TODA la cuenta, no por negocio. Relayion pone en cola (no pierde) lo que pase del ritmo (`1/min`, ráfaga `5`). |
 | **Ejecución asíncrona** | En segundo plano con `after(...)` de Next.js y timeout de `5s` | Si el teléfono Android está apagado o sin señal, **nunca** retrasa ni bloquea la confirmación del pedido al cliente final. |
 | **Webhooks** | No requeridos en esta fase | Relayion maneja `Opt-Out: On` de fábrica; solo usamos envío saliente (`outbound`). |
 
@@ -42,9 +43,9 @@ flowchart TD
 
 ### Ejemplo real del SMS que recibe el dueño
 ```text
-SYMVORA: Nuevo pedido #14 en Boutique Sofia ($450.00, domicilio) de Maria Lopez. Pedidos: app.symvora.com.mx/es/orders
+SYMVORA: Nuevo pedido #14 en Boutique Sofia ($450.00, domicilio). Pedidos: app.symvora.com.mx/es/orders
 ```
-*(118 caracteres en alfabeto GSM-7 = **1 solo SMS**).*
+*(108 caracteres en alfabeto GSM-7 = **1 solo SMS**).*
 
 ---
 
@@ -54,12 +55,12 @@ SYMVORA: Nuevo pedido #14 en Boutique Sofia ($450.00, domicilio) de Maria Lopez.
    - Motor de envío conectado a `https://api.relayion.com/api/v1/outbound` con autenticación `Authorization: Bearer <RELAYION_API_KEY>` y timeout estricto de 5 segundos (`TIMEOUTS.sms`).
 2. **`src/lib/sms-texto.ts`**
    - Función `textoPedidoNuevoSMS(...)` que limpia caracteres a `GSM-7`, elimina `https://` del enlace para ahorrar espacio y recorta nombres largos de negocio o cliente para no exceder nunca los 160 caracteres.
-3. **`src/app/api/catalogo/[slug]/pedido/route.ts`**
-   - Función `enviarSmsPedidoNuevo(...)` ejecutada en paralelo al correo dentro de `after(...)`, aplicando la prioridad de teléfono del dueño, respeto de baja de avisos y rate limit de 10 SMS/hora por negocio.
+3. **`src/lib/avisos-pedido-sms.ts`** (antes dentro de `route.ts`)
+   - `enviarSmsPedidoNuevo(...)`, llamada en paralelo al correo dentro de `after(...)` desde `app/api/catalogo/[slug]/pedido/route.ts`. Aplica la bandera, la prioridad de teléfono del dueño, el respeto de baja de avisos y los tres topes.
 4. **`src/lib/avisos-celular.ts` y `src/lib/avisos-celular-flag.ts`**
    - Desactivación temporal de SMS en *Corte de caja* para reservar la cuota mensual a pedidos del catálogo y actualización de bandera `NEXT_PUBLIC_AVISOS_CELULAR`.
 5. **`src/__tests__/sms.test.ts`**
-   - Pruebas unitarias de `aGSM7`, `textoPedidoNuevoSMS` y cliente HTTP de Relayion.
+   - Pruebas unitarias de `aGSM7`, `textoPedidoNuevoSMS` (sin cliente) y cliente HTTP de Relayion (incluido `limite_mensual` por `MONTHLY_LIMIT_EXCEEDED`).
 
 ---
 
@@ -137,4 +138,9 @@ NEXT_PUBLIC_AVISOS_CELULAR=1
   - Revisa que el teléfono Android tenga pantalla o servicio activo, conexión a internet y saldo/plan vigente con SMS incluidos.
   - Confirma en Android que la optimización de batería para la app Relayion siga en **"Sin restricciones"**.
 - **Llegan muchos pedidos de golpe y algunos no disparan SMS:**
-  - Revisa dos límites: el tope interno de SYMVORA (**10 SMS/hora por negocio**) y el límite del plan Free de Relayion (**hasta 1 SMS/min sostenido, ráfaga de 5 concurrentes y 500/mes**). El aviso en la campana del sistema y el correo electrónico siguen llegando siempre.
+  - Revisa los topes de SYMVORA (**10 SMS/hora**, **60/mes por negocio**, **450/mes global**) y el de Relayion Free (**1 SMS/min sostenido, ráfaga de 5, 500/mes en la cuenta**). Si Relayion responde `MONTHLY_LIMIT_EXCEEDED`, el log dice «cupo mensual agotado». El aviso en la campana del sistema y el correo electrónico siguen llegando siempre.
+- **Plan:** Free es solo para pruebas. Para clientes reales, Starter (US$9.90/mes, sin tope mensual, ráfaga 50, 20/min).
+
+## Fase 2: interruptor por negocio (migración 170)
+- `catalogos_en_linea.sms_pedidos` (boolean, default `false`): el dueño lo activa en Catálogo en línea → Personalizar, debajo de «Recibir pedidos en la página». Solo aparece con pedidos activos, el plan que los incluye y `NEXT_PUBLIC_AVISOS_CELULAR=1`.
+- El SMS exige: negocio con `sms_pedidos`, bandera encendida, `RELAYION_API_KEY` y que el dueño no haya apagado sus avisos. Así el cupo de 500/mes solo lo consumen los negocios que lo piden.

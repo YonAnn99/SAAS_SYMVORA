@@ -16,7 +16,7 @@ const RELAYION_DEFAULT_URL = "https://api.relayion.com/api/v1/outbound";
 
 export type ResultadoSMS =
   | { enviado: true; id: string | null }
-  | { enviado: false; motivo: "desactivado" | "sin_contacto" | "error"; error?: string };
+  | { enviado: false; motivo: "desactivado" | "sin_contacto" | "limite_mensual" | "error"; error?: string };
 
 export function smsActivo(): boolean {
   return Boolean(process.env.RELAYION_API_KEY?.trim());
@@ -51,10 +51,15 @@ export async function enviarSMS(telefono: string, texto: string): Promise<Result
       id?: string;
       data?: { id?: string; messageId?: string; status?: string };
       message?: string;
-      error?: string | { message?: string };
+      error?: string | { message?: string; code?: string };
     } | null;
 
     if (!respuesta.ok) {
+      // Plan Free de Relayion: 500 mensajes al mes en TODA la cuenta (429 MONTHLY_LIMIT_EXCEEDED).
+      const codigo = typeof datos?.error === "object" ? datos.error?.code : undefined;
+      if (respuesta.status === 429 && codigo === "MONTHLY_LIMIT_EXCEEDED") {
+        return { enviado: false, motivo: "limite_mensual", error: "Cupo mensual de Relayion agotado" };
+      }
       const detalleError =
         typeof datos?.error === "string"
           ? datos.error

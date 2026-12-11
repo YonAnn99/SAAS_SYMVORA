@@ -4006,6 +4006,8 @@
       "receiveOrders": "Recibir pedidos en la página",
       "receiveOrdersHint": "Tus clientes mandan su pedido desde el catálogo y tú le das seguimiento en Pedidos. Sin esto, el pedido sigue yendo por WhatsApp.",
       "receiveOrdersPlan": "Disponible desde el plan Pro.",
+      "smsOrders": "Avisarme por SMS cada pedido",
+      "smsOrdersHint": "Te llega un SMS al celular del dueño (o al WhatsApp del catálogo) por cada pedido nuevo. El aviso también llega por correo y en la campana.",
       "shippingCost": "Costo del envío a domicilio (opcional)",
       "shippingPlaceholder": "Ej. 30",
       "shippingHint": "Lo ve tu cliente al elegir «A domicilio». Vacío: le dices que tú le confirmas el costo. 0: envío gratis. El envío no entra a la venta: lo cobras aparte.",
