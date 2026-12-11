@@ -155,7 +155,7 @@ export function AppFrame({
         <main
           ref={scrollContainerRef}
           data-audio-scroll-root=""
-          className="tipografia-marca flex-1 overflow-y-auto overflow-x-hidden pt-20 lg:pt-28 pb-0 scrollbar-hide relative scroll-smooth"
+          className="tipografia-marca flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain pt-20 lg:pt-28 pb-0 scrollbar-hide relative scroll-smooth"
         >
           {children}
         </main>

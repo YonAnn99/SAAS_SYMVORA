@@ -363,6 +363,9 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
   - Webhook de Conekta firmado (fail-closed, idempotente).
   - Cancelación con encuesta.
 - **Landing:**
+  - Celular: el `<body>` usa `min-h-dvh`, no `min-h-screen` (`100vh`). Con `vh`, las barras del navegador móvil dejan el documento
+    más alto que el marco `h-[100dvh]` de `AppFrame` y, al arrastrar desde las esquinas, sube toda la pantalla (2026-12-11).
+    El `<main>` del marco lleva `overscroll-y-contain`.
   - **Escena fija tipo VS Code** (piloto, `components/marketing/escena-pos/`): contenedor de 300vh con un panel `sticky`; el scroll solo escribe `--p` (0→1) en el contenedor y cada acto usa `calc()` sobre esa variable. **REGLA:** nunca `setState` por cuadro de scroll (solo al cambiar de acto). Sin pin (celular, tablet o `prefers-reduced-motion`) los actos quedan apilados y visibles. Se decide por `lg:motion-safe:`.
   - **Splash y `<script>`** (2026-11-27): el script que decide el splash va al final del `<body>` del layout raíz (`components/marketing/splash-script.ts`). Un `<script>` dentro de un componente que se re-renderiza al navegar no se ejecuta y React avisa en consola: **no poner `<script>` en layouts ni en componentes; si hace falta pre-pintado, va en el layout raíz.**
   - **Narración (audios):** al cambiar un `.mp3` de `public/audio/landing/`, renombrarlo a otra versión (`.v3`) y actualizar `audio-config.ts`. El service worker guarda los audios con CacheFirst: con el mismo nombre, los navegadores que ya los escucharon siguen con la voz vieja.

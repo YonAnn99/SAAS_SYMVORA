@@ -159,7 +159,7 @@ export default function RootLayout({
     // layouts de cada idioma. Español por defecto: el mercado es Mexico.
     <html lang="es" suppressHydrationWarning>
       <body
-        className={`${outfitSans.variable} ${geistMono.variable} min-h-screen font-sans antialiased`}
+        className={`${outfitSans.variable} ${geistMono.variable} min-h-dvh font-sans antialiased`}
       >
         {/* Tema Armada recordado (lib/tema-plan.ts): va ANTES del contenido para pintarlo sin parpadeo. */}
         <script dangerouslySetInnerHTML={{ __html: scriptTemaGuardado() }} />
