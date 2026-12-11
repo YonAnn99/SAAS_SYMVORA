@@ -514,7 +514,13 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
   - **Editar productos** (`editar_pedido`) solo sin pagar ni cerrar; el precio sale de `_catalogo_productos` (el mismo del cliente). El panel edita
     productos SIN variante; los que la tienen se conservan.
   - **Mensajes**: `mensaje_cliente` sale en el seguimiento; `nota_interna` solo la ve el equipo. **Pedido del POS**: `crear_pedido_interno`
-    (botón «Guardar pedido» en el cobro, `GuardarPedidoPos`): nace confirmado con `origen = 'pos'`, sin stock ni caja hasta pagar; el descuento del POS no viaja.
+    (botón «Guardar pedido» en el cobro, `GuardarPedidoPos`): nace confirmado con `origen = 'pos'`, sin stock ni caja hasta pagar.
+    **Descuentos (migraciones 168-169):** el descuento del carrito (manual, ya repartido por renglón) se guarda en `pedido_items.descuento`
+    y `total` ya es neto; `editar_pedido` lo guarda igual. En Armada, la tarjeta de lealtad del pedido se guarda como CONTEXTO
+    (`tarjeta_lealtad_id`, `lealtad_canjear`, `lealtad_canjear_puntos`, `lealtad_prestada`, `lealtad_usar_cupon`), nunca como monto: al
+    cobrar (`registrar_pago_pedido`) va por `complete_sale_dinamicas` con la tarjeta (la venta es del dueño de la tarjeta; con
+    tarjeta prestada, sin cliente). Sin tarjeta cobra con `_crear_venta_desde_items` y el tope del 10 %. Espejo del contexto:
+    `features/pedidos/descuento-pedido.ts`. Los pedidos guardados antes de la 168 se cobran como antes (descuento 0, sin tarjeta).
   - **Seguimiento** (`/catalogo/<slug>/pedido/<codigo>`, estilo «Progreso del pedido»): estado propio con color, línea de tiempo con fechas
     (`pedido_eventos.etiqueta`), «Plazo para retirar» + «Cómo llegar» (`catalogos_en_linea.plazo_retiro_dias`, se edita en Personalizar), mensaje del negocio,
     fotos. Nunca teléfono, dirección del cliente ni nota interna.

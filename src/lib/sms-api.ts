@@ -1,57 +1,69 @@
 import { TIMEOUTS, timeoutSignal } from "@/lib/http/timeout";
 
 /**
- * Envio de avisos por SMS (Twilio). SOLO SERVIDOR.
+ * Envio de avisos por SMS (Relayion — Android SMS Gateway). SOLO SERVIDOR.
  *
- * Respaldo de WhatsApp mientras no esten las llaves de Meta: hoy solo lo usa
- * el aviso de corte de caja (`lib/avisos-celular.ts`).
+ * Hoy se usa exclusivamente para avisar al dueño cuando entra un nuevo pedido
+ * desde el catalogo en linea (`app/api/catalogo/[slug]/pedido/route.ts`), para
+ * cuidar el cupo mensual del plan de Relayion.
  *
- * APAGADO mientras no existan `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN` y un
- * remitente (`TWILIO_FROM`, el numero comprado en Twilio en E.164, o
- * `TWILIO_MESSAGING_SERVICE_SID`). En la cuenta de prueba de Twilio solo llega
- * a numeros verificados y hay que activar Mexico en Messaging -> Geo
- * permissions.
+ * APAGADO mientras no exista `RELAYION_API_KEY` (prefijo `rlyn_...`).
+ * Endpoint por defecto: `https://api.relayion.com/api/v1/outbound` (se puede
+ * sobreescribir con `RELAYION_API_URL` en pruebas o proxies).
  */
+
+const RELAYION_DEFAULT_URL = "https://api.relayion.com/api/v1/outbound";
 
 export type ResultadoSMS =
   | { enviado: true; id: string | null }
   | { enviado: false; motivo: "desactivado" | "sin_contacto" | "error"; error?: string };
 
 export function smsActivo(): boolean {
-  return Boolean(
-    process.env.TWILIO_ACCOUNT_SID &&
-      process.env.TWILIO_AUTH_TOKEN &&
-      (process.env.TWILIO_FROM || process.env.TWILIO_MESSAGING_SERVICE_SID)
-  );
+  return Boolean(process.env.RELAYION_API_KEY?.trim());
 }
 
-/** Envia un SMS a un numero E.164 (`+525512345678`). Nunca lanza. */
+/** Envia un SMS a un numero E.164 (`+525512345678`) via Relayion. Nunca lanza. */
 export async function enviarSMS(telefono: string, texto: string): Promise<ResultadoSMS> {
-  const sid = process.env.TWILIO_ACCOUNT_SID;
-  const token = process.env.TWILIO_AUTH_TOKEN;
-  const desde = process.env.TWILIO_FROM;
-  const servicio = process.env.TWILIO_MESSAGING_SERVICE_SID;
-  if (!sid || !token || (!desde && !servicio)) return { enviado: false, motivo: "desactivado" };
+  const apiKey = process.env.RELAYION_API_KEY?.trim();
+  if (!apiKey) return { enviado: false, motivo: "desactivado" };
 
-  const cuerpo = new URLSearchParams({ To: telefono, Body: texto });
-  if (servicio) cuerpo.set("MessagingServiceSid", servicio);
-  else cuerpo.set("From", desde!);
+  const destino = telefono.trim();
+  if (!destino) return { enviado: false, motivo: "sin_contacto" };
+
+  const url = process.env.RELAYION_API_URL?.trim() || RELAYION_DEFAULT_URL;
 
   try {
-    const respuesta = await fetch(`https://api.twilio.com/2010-04-01/Accounts/${sid}/Messages.json`, {
+    const respuesta = await fetch(url, {
       method: "POST",
       headers: {
-        Authorization: `Basic ${Buffer.from(`${sid}:${token}`).toString("base64")}`,
-        "Content-Type": "application/x-www-form-urlencoded",
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
       },
-      body: cuerpo.toString(),
+      body: JSON.stringify({
+        recipientNumber: destino,
+        body: texto,
+      }),
       signal: timeoutSignal(TIMEOUTS.sms),
     });
-    const datos = (await respuesta.json().catch(() => null)) as { sid?: string; message?: string } | null;
+
+    const datos = (await respuesta.json().catch(() => null)) as {
+      success?: boolean;
+      id?: string;
+      data?: { id?: string; messageId?: string; status?: string };
+      message?: string;
+      error?: string | { message?: string };
+    } | null;
+
     if (!respuesta.ok) {
-      return { enviado: false, motivo: "error", error: datos?.message ?? `HTTP ${respuesta.status}` };
+      const detalleError =
+        typeof datos?.error === "string"
+          ? datos.error
+          : datos?.error?.message ?? datos?.message ?? `HTTP ${respuesta.status}`;
+      return { enviado: false, motivo: "error", error: detalleError };
     }
-    return { enviado: true, id: datos?.sid ?? null };
+
+    const id = datos?.data?.id ?? datos?.data?.messageId ?? datos?.id ?? null;
+    return { enviado: true, id };
   } catch (err) {
     return { enviado: false, motivo: "error", error: err instanceof Error ? err.message : String(err) };
   }

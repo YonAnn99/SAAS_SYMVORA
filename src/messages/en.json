@@ -1411,7 +1411,7 @@
       "address": "Delivery address",
       "customerMessage": "Message for the customer (optional)",
       "internalNote": "Internal note (optional)",
-      "note": "The point-of-sale discount is not saved in the order: it applies when you charge it.",
+      "note": "The cart discount is saved with the order. Loyalty card discounts are calculated when you charge it.",
       "back": "Back",
       "save": "Save order",
       "saved": "Order #{folio} saved. Charge it from Orders when it's paid.",
@@ -2779,6 +2779,7 @@
       "hasSale": "Already recorded as a sale: stock has been deducted.",
       "shipping": "Home delivery: {monto}. It is not in the sale: collect it separately.",
       "shippingFree": "Home delivery: free.",
+      "loyaltyPending": "Loyalty card: the card discounts are calculated when you charge it.",
       "shippingNone": "Home delivery: you did not set a cost, confirm it with the customer.",
       "needSalesPermission": "To confirm you need the permission to record sales."
     },

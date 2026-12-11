@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { entregarCumpleLealtad, estadoDinamicas, fetchPrograma, tarjetaDeCliente, tarjetaPorCodigo, type EstadoDinamicas, type TarjetaConCliente } from "./lealtad-service";
+import { entregarCumpleLealtad, estadoDinamicas, fetchPrograma, tarjetaDeCliente, tarjetaPorCodigo, tarjetaPorId, type EstadoDinamicas, type TarjetaConCliente } from "./lealtad-service";
+import type { ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
 import { usePlan } from "@/hooks/use-plan";
 import type { ProgramaLealtad } from "./types";
 
@@ -110,6 +111,25 @@ export function usePosLealtad(tenantId: string | null) {
     [activo, tarjeta?.cliente_id]
   );
 
+  /**
+   * Al editar un pedido (Armada): vuelve a adjuntar SU tarjeta con las marcas que guardó el pedido
+   * (canjear, puntos, prestada, cupón). Sin plan especial o sin tarjeta no hace nada.
+   */
+  const adjuntarPedido = useCallback(
+    async (contexto: ContextoLealtadPedido) => {
+      if (!activo) return;
+      const mio = ++turno.current;
+      const encontrada = await tarjetaPorId(contexto.tarjetaId).catch(() => null);
+      if (mio !== turno.current) return;
+      setTarjeta(encontrada);
+      setCanjear(contexto.canjear);
+      setCanjearPuntos(contexto.canjearPuntos);
+      setPrestada(contexto.prestada);
+      setUsarCupon(contexto.usarCupon);
+    },
+    [activo]
+  );
+
   /** Entrega el regalo de cumpleanos de la tarjeta adjunta y refresca su estado. */
   const entregarCumple = useCallback(async () => {
     if (!tarjeta) return;
@@ -135,6 +155,7 @@ export function usePosLealtad(tenantId: string | null) {
     setUsarCupon,
     adjuntarPorCodigo,
     adjuntarPorCliente,
+    adjuntarPedido,
     soltar,
   };
 }

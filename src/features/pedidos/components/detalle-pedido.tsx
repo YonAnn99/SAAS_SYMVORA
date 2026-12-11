@@ -193,10 +193,18 @@ export function DetallePedido({
                         {formatearCantidad(i.cantidad, i.unidad ?? "PIEZA")} {i.nombre}
                         {i.variante ? ` (${i.variante})` : ""}
                       </span>
-                      <span className="shrink-0">{formatear(i.precio_unitario * i.cantidad)}</span>
+                      <span className="shrink-0 text-right">
+                        {formatear(i.precio_unitario * i.cantidad)}
+                        {(i.descuento ?? 0) > 0 && (
+                          <span className="block text-xs text-muted-foreground">−{formatear(i.descuento ?? 0)}</span>
+                        )}
+                      </span>
                     </li>
                   ))}
                 </ul>
+                {pedido.tarjeta_lealtad_id && !pedido.pagado && (
+                  <p className="mt-2 text-xs text-muted-foreground">{t("detail.loyaltyPending")}</p>
+                )}
                 <p className="mt-2 flex justify-between text-base font-semibold">
                   <span>{t("detail.total")}</span>
                   <span>{formatear(pedido.total)}</span>

@@ -162,6 +162,17 @@ export async function ajustarSellos(tarjetaId: string, cantidad: number, nota: s
 }
 
 /** Tarjeta por el codigo escaneado (POS). RLS: solo las del propio negocio. */
+/** Una tarjeta por su id (para volver a adjuntar la de un pedido al editarlo, migración 168). */
+export async function tarjetaPorId(id: string): Promise<TarjetaConCliente | null> {
+  const { data, error } = await createSupabaseBrowserClient()
+    .from("tarjetas_lealtad")
+    .select("*, cliente:clientes(nombre, email, telefono, es_entreno)")
+    .eq("id", id)
+    .maybeSingle();
+  if (error) throw error;
+  return (data as TarjetaConCliente | null) ?? null;
+}
+
 export async function tarjetaPorCodigo(codigo: string): Promise<TarjetaConCliente | null> {
   const supabase = createSupabaseBrowserClient();
   const { data, error } = await supabase

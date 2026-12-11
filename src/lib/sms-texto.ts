@@ -26,6 +26,7 @@ const EQUIVALENTES: Record<string, string> = {
   "–": "-",
   "—": "-",
   " ": " ",
+  "€": "EUR",
 };
 
 /** Texto apto para un SMS de un solo alfabeto (GSM-7), en una linea. */
@@ -70,5 +71,37 @@ export function textoCorteCajaSMS(valores: ValoresPlantilla<"corte_caja">): stri
 
   negocio = recortar(negocio, armar().length - MAX_SMS);
   sucursal = recortar(sucursal, armar().length - MAX_SMS);
+  return armar().slice(0, MAX_SMS);
+}
+
+export interface ValoresPedidoNuevoSMS {
+  folio: number;
+  negocio: string;
+  cliente: string;
+  entrega: "recoger" | "domicilio";
+  /** Monto ya formateado (ej. "$450.00"). */
+  total: string;
+  /** Enlace a la bandeja de pedidos (ej. "https://symvora.com.mx/es/orders"). */
+  enlace?: string;
+}
+
+/**
+ * Aviso de nuevo pedido del catalogo en linea por SMS (1 solo segmento GSM-7 <= 160 caracteres).
+ * Quita `https://` del enlace para ahorrar caracteres y recorta negocio/cliente si hace falta.
+ */
+export function textoPedidoNuevoSMS(valores: ValoresPedidoNuevoSMS): string {
+  let negocio = aGSM7(valores.negocio) || "tu negocio";
+  let cliente = aGSM7(valores.cliente) || "Cliente";
+  const total = aGSM7(valores.total) || "$0.00";
+  const tipo = valores.entrega === "domicilio" ? "domicilio" : "recoger";
+  const enlaceLimpio =
+    aGSM7((valores.enlace || "symvora.com.mx/es/orders").replace(/^https?:\/\//i, "")) ||
+    "symvora.com.mx/es/orders";
+
+  const armar = () =>
+    `SYMVORA: Nuevo pedido #${valores.folio} en ${negocio} (${total}, ${tipo}) de ${cliente}. Pedidos: ${enlaceLimpio}`;
+
+  negocio = recortar(negocio, armar().length - MAX_SMS);
+  cliente = recortar(cliente, armar().length - MAX_SMS);
   return armar().slice(0, MAX_SMS);
 }

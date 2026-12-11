@@ -1,7 +1,7 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { leerPorTramos } from "@/lib/leer-por-tramos";
 import { costoEnvioDeBase } from "@/features/catalogo/envio";
-import type { EstadoBase, EstadoPropio, Pedido } from "./types";
+import type { EstadoBase, EstadoPropio, LealtadPedidoRpc, Pedido } from "./types";
 
 /**
  * Pedidos del catálogo (141-146). Se LEEN directo (RLS: `orders.manage`) y se ESCRIBEN solo por funciones de la base:
@@ -10,7 +10,7 @@ import type { EstadoBase, EstadoPropio, Pedido } from "./types";
  */
 
 const COLUMNAS =
-  "id, folio, codigo_seguimiento, cliente_nombre, cliente_telefono, entrega, direccion, nota, estado, estado_id, estado_nombre, estado_color, pagado, pagado_en, metodo_pago, total, costo_envio, mensaje_cliente, nota_interna, origen, venta_id, creado_en, pedido_items(id, producto_id, variante_id, nombre, variante, unidad, cantidad, precio_unitario)";
+  "id, folio, codigo_seguimiento, cliente_nombre, cliente_telefono, entrega, direccion, nota, estado, estado_id, estado_nombre, estado_color, pagado, pagado_en, metodo_pago, total, costo_envio, mensaje_cliente, nota_interna, origen, venta_id, creado_en, tarjeta_lealtad_id, lealtad_canjear, lealtad_canjear_puntos, lealtad_prestada, lealtad_usar_cupon, pedido_items(id, producto_id, variante_id, nombre, variante, unidad, cantidad, precio_unitario, descuento)";
 
 /** Los estados BASE del motor (migración 146). */
 const ESTADOS_BASE: readonly EstadoBase[] = ["nuevo", "confirmado", "en_curso", "entregado", "cancelado"];
@@ -38,6 +38,7 @@ export async function fetchPedidos(tenantId: string): Promise<Pedido[]> {
       ...i,
       cantidad: Number(i.cantidad),
       precio_unitario: Number(i.precio_unitario),
+      descuento: Number(i.descuento ?? 0),
     })),
   }));
 }
@@ -62,6 +63,7 @@ export async function fetchPedidoPorId(id: string): Promise<Pedido | null> {
       ...i,
       cantidad: Number(i.cantidad),
       precio_unitario: Number(i.precio_unitario),
+      descuento: Number(i.descuento ?? 0),
     })),
   };
 }
@@ -140,12 +142,28 @@ export interface LineaEdicion {
   producto_id: string;
   variante_id: string | null;
   cantidad: number;
+  /** Descuento del renglón en pesos (migración 168). Sin el campo, la base lo toma como 0. */
+  descuento?: number;
 }
 
-export async function editarPedido(id: string, lineas: LineaEdicion[]): Promise<void> {
+/**
+ * Edita los productos de un pedido. `lealtad` es el contexto de la tarjeta de Armada (o `null` para
+ * quitarla); la base lo valida y los descuentos de la tarjeta se calculan al cobrar, no aquí.
+ */
+export async function editarPedido(
+  id: string,
+  lineas: LineaEdicion[],
+  lealtad: LealtadPedidoRpc | null = null
+): Promise<void> {
   const { error } = await createSupabaseBrowserClient().rpc("editar_pedido", {
     p_id: id,
-    p_items: lineas.map((l) => ({ producto_id: l.producto_id, variante_id: l.variante_id, cantidad: l.cantidad })),
+    p_items: lineas.map((l) => ({
+      producto_id: l.producto_id,
+      variante_id: l.variante_id,
+      cantidad: l.cantidad,
+      descuento: l.descuento ?? 0,
+    })),
+    p_lealtad: lealtad,
   });
   if (error) throw error;
 }

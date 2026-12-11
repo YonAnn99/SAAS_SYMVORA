@@ -24,6 +24,8 @@ export interface ItemPedido {
   unidad: string | null;
   cantidad: number;
   precio_unitario: number;
+  /** Descuento del renglón en pesos (migración 168). Ausente en pedidos anteriores = 0. */
+  descuento?: number;
 }
 
 /** Una fila de `pedidos_catalogo` con sus renglones (141-146). */
@@ -50,6 +52,21 @@ export interface Pedido {
   nota_interna: string | null;
   origen: "catalogo" | "pos";
   venta_id: string | null;
+  /** Contexto de la tarjeta de lealtad del pedido (Armada, migración 168). Ausente = sin tarjeta. */
+  tarjeta_lealtad_id?: string | null;
+  lealtad_canjear?: boolean;
+  lealtad_canjear_puntos?: number;
+  lealtad_prestada?: boolean;
+  lealtad_usar_cupon?: boolean;
   creado_en: string;
   pedido_items: ItemPedido[];
+}
+
+/** Contexto de la tarjeta de Armada tal como lo recibe `crear_pedido_interno` / `editar_pedido` (migración 168). */
+export interface LealtadPedidoRpc {
+  tarjeta_id: string;
+  canjear: boolean;
+  canjear_puntos: number;
+  prestada: boolean;
+  usar_cupon: boolean;
 }

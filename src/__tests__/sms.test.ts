@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { aGSM7, MAX_SMS, textoCorteCajaSMS } from "@/lib/sms-texto";
+import { aGSM7, MAX_SMS, textoCorteCajaSMS, textoPedidoNuevoSMS } from "@/lib/sms-texto";
 import { enviarSMS, smsActivo } from "@/lib/sms-api";
 
 const SOLO_GSM7 = /^[@£$¥èéùìòÇØøÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà]*$/;
@@ -9,8 +9,8 @@ describe("aGSM7", () => {
     expect(aGSM7("Cerró su caja: Peña Ñandú, cuadró")).toBe("Cerro su caja: Peña Ñandu, cuadro");
   });
 
-  it("quita emojis, cambia comillas tipográficas y compacta espacios", () => {
-    expect(aGSM7("Hola 👋  “Ana”\n—Centro…")).toBe('Hola "Ana" -Centro...');
+  it("quita emojis, cambia comillas tipográficas, traduce € y compacta espacios", () => {
+    expect(aGSM7("Hola 👋  “Ana”\n—Centro… 25 €")).toBe('Hola "Ana" -Centro... 25 EUR');
   });
 });
 
@@ -47,15 +47,48 @@ describe("textoCorteCajaSMS", () => {
   });
 });
 
-describe("enviarSMS", () => {
+describe("textoPedidoNuevoSMS", () => {
+  it("arma el aviso de nuevo pedido en un solo segmento GSM-7 y limpia https:// del enlace", () => {
+    const texto = textoPedidoNuevoSMS({
+      folio: 14,
+      negocio: "Boutique Sofía",
+      cliente: "María López",
+      entrega: "domicilio",
+      total: "$450.00",
+      enlace: "https://app.symvora.com.mx/es/orders",
+    });
+
+    expect(texto).toBe(
+      "SYMVORA: Nuevo pedido #14 en Boutique Sofia ($450.00, domicilio) de Maria Lopez. Pedidos: app.symvora.com.mx/es/orders"
+    );
+    expect(texto.length).toBeLessThanOrEqual(MAX_SMS);
+    expect(texto).toMatch(SOLO_GSM7);
+  });
+
+  it("recorta nombres largos de negocio y cliente para nunca rebasar 160 caracteres", () => {
+    const texto = textoPedidoNuevoSMS({
+      folio: 1892,
+      negocio: "Comercializadora de Ropa, Calzado, Maquillaje y Accesorios Finos La Reina del Sur",
+      cliente: "María Guadalupe Fernández de la Garza y Montes de Oca",
+      entrega: "recoger",
+      total: "$12,480.50",
+      enlace: "https://app.symvora.com.mx/es/orders",
+    });
+
+    expect(texto.length).toBeLessThanOrEqual(MAX_SMS);
+    expect(texto).toMatch(SOLO_GSM7);
+    expect(texto).toContain("#1892");
+    expect(texto).toContain("app.symvora.com.mx/es/orders");
+  });
+});
+
+describe("enviarSMS (Relayion)", () => {
   const ENV = { ...process.env };
   const fetchMock = vi.fn();
 
   beforeEach(() => {
-    process.env.TWILIO_ACCOUNT_SID = "AC123";
-    process.env.TWILIO_AUTH_TOKEN = "secreto";
-    process.env.TWILIO_FROM = "+15005550006";
-    delete process.env.TWILIO_MESSAGING_SERVICE_SID;
+    process.env.RELAYION_API_KEY = "rlyn_test_key_123";
+    delete process.env.RELAYION_API_URL;
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
@@ -65,34 +98,51 @@ describe("enviarSMS", () => {
     vi.unstubAllGlobals();
   });
 
-  it("está apagado sin las variables de Twilio", async () => {
-    delete process.env.TWILIO_FROM;
+  it("está apagado sin RELAYION_API_KEY", async () => {
+    delete process.env.RELAYION_API_KEY;
     expect(smsActivo()).toBe(false);
     expect(await enviarSMS("+525512345678", "hola")).toEqual({ enviado: false, motivo: "desactivado" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("llama a la API de Twilio con auth y formulario", async () => {
-    fetchMock.mockResolvedValue(new Response(JSON.stringify({ sid: "SM1" }), { status: 201 }));
-    expect(await enviarSMS("+525512345678", "Corte de caja")).toEqual({ enviado: true, id: "SM1" });
-
-    const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe("https://api.twilio.com/2010-04-01/Accounts/AC123/Messages.json");
-    expect(init.headers.Authorization).toBe(`Basic ${Buffer.from("AC123:secreto").toString("base64")}`);
-    const cuerpo = new URLSearchParams(init.body);
-    expect(cuerpo.get("To")).toBe("+525512345678");
-    expect(cuerpo.get("From")).toBe("+15005550006");
-    expect(cuerpo.get("Body")).toBe("Corte de caja");
+  it("devuelve sin_contacto si el teléfono está vacío", async () => {
+    expect(await enviarSMS("   ", "hola")).toEqual({ enviado: false, motivo: "sin_contacto" });
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("devuelve el error de Twilio sin lanzar", async () => {
+  it("llama a la API outbound de Relayion con Bearer token y payload JSON", async () => {
     fetchMock.mockResolvedValue(
-      new Response(JSON.stringify({ message: "The number is unverified" }), { status: 400 })
+      new Response(JSON.stringify({ success: true, data: { id: "msg_abc123", status: "DISPATCHED" } }), {
+        status: 202,
+      })
+    );
+
+    expect(await enviarSMS("+525512345678", "SYMVORA: Nuevo pedido #14")).toEqual({
+      enviado: true,
+      id: "msg_abc123",
+    });
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe("https://api.relayion.com/api/v1/outbound");
+    expect(init.method).toBe("POST");
+    expect(init.headers.Authorization).toBe("Bearer rlyn_test_key_123");
+    expect(init.headers["Content-Type"]).toBe("application/json");
+    expect(JSON.parse(init.body)).toEqual({
+      recipientNumber: "+525512345678",
+      body: "SYMVORA: Nuevo pedido #14",
+    });
+  });
+
+  it("devuelve el error de Relayion sin lanzar", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ success: false, error: { message: "No active device paired" } }), {
+        status: 422,
+      })
     );
     expect(await enviarSMS("+525512345678", "x")).toEqual({
       enviado: false,
       motivo: "error",
-      error: "The number is unverified",
+      error: "No active device paired",
     });
   });
 });

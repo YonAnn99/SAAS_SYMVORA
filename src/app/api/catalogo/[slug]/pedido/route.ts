@@ -3,6 +3,10 @@ import { createSupabaseServiceRoleClient } from "@/lib/supabase/server.server";
 import { cabecerasRateLimit, consumirRateLimit, obtenerIpCliente } from "@/lib/rate-limit";
 import { verificarTurnstile } from "@/lib/turnstile.server";
 import { construirCorreoPedidoNuevo, sendCorreoNovedad } from "@/lib/email";
+import { formatMoneda, monedaDe } from "@/lib/money";
+import { getAppUrl } from "@/lib/site";
+import { enviarSMS, smsActivo } from "@/lib/sms-api";
+import { textoPedidoNuevoSMS } from "@/lib/sms-texto";
 import { aE164 } from "@/lib/telefono";
 import { nombreAltaValido, limpiarNombre } from "@/features/lealtad/lealtad";
 import { slugValido } from "@/features/catalogo/slug";
@@ -114,9 +118,16 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   return NextResponse.json(resultado);
 }
 
+/** Tope de 10 SMS por hora y negocio para cuidar el cupo mensual de Relayion. */
+const LIMITE_SMS_PEDIDO_POR_HORA = 10;
+
 /**
- * Correo a los dueños y administradores por cada pedido nuevo. Tope de 20 correos por hora y negocio: más allá, el
- * aviso queda en la campana. No se envía a demos (la base ya no admite pedidos ahí).
+ * Aviso por correo (y por SMS vía Relayion) cuando entra un pedido nuevo del catálogo en línea.
+ * - Correo: a dueños y administradores, tope de 20 por hora y negocio.
+ * - SMS (Relayion): al celular del dueño (`SUPER_ADMIN` en `contacto_usuarios`, respetando si apagó avisos)
+ *   o, si el dueño no tiene celular en Mi Perfil, al teléfono configurado en `catalogos_en_linea.whatsapp`;
+ *   tope de 10 SMS por hora y negocio.
+ * No se envía a demos (la base ya no admite pedidos ahí).
  */
 async function avisarDuenosDePedido(
   supabase: ReturnType<typeof createSupabaseServiceRoleClient>,
@@ -128,40 +139,133 @@ async function avisarDuenosDePedido(
   try {
     const { data: cat } = await supabase
       .from("catalogos_en_linea")
-      .select("tenant_id")
+      .select("tenant_id, whatsapp")
       .eq("slug", slug)
       .maybeSingle();
     const tenantId = cat?.tenant_id as string | undefined;
     if (!tenantId) return;
 
-    const limite = await consumirRateLimit(`correo-pedido:${tenantId}`, 20, 60 * 60);
-    if (!limite.permitido) return;
-
     const [{ data: tenant }, { data: miembros }] = await Promise.all([
       supabase.from("tenants").select("nombre_comercial, moneda").eq("id", tenantId).maybeSingle(),
-      supabase.from("tenant_memberships").select("user_id").eq("tenant_id", tenantId).in("role", ["SUPER_ADMIN", "ORG_ADMIN"]),
+      supabase
+        .from("tenant_memberships")
+        .select("user_id, role")
+        .eq("tenant_id", tenantId)
+        .in("role", ["SUPER_ADMIN", "ORG_ADMIN"]),
     ]);
-    const correos = await Promise.all(
-      (miembros ?? []).map(async (m) => {
-        const { data } = await supabase.auth.admin.getUserById(m.user_id as string);
-        return data.user?.email ?? null;
-      })
-    );
-    const destinatarios = [...new Set(correos.filter((c): c is string => Boolean(c)))];
-    if (destinatarios.length === 0) return;
 
-    const { subject, html } = construirCorreoPedidoNuevo({
-      folio: pedido.folio,
-      negocio: (tenant?.nombre_comercial as string | undefined) ?? "tu negocio",
-      cliente,
-      entrega,
-      total: pedido.total,
-      moneda: (tenant?.moneda as "MXN" | "USD" | "EUR" | undefined) ?? "MXN",
-    });
-    for (const to of destinatarios) {
-      await sendCorreoNovedad({ to, nombre: "", negocio: "" }, () => ({ subject, html }));
-    }
+    const nombreNegocio = (tenant?.nombre_comercial as string | undefined) ?? "tu negocio";
+    const moneda = monedaDe(tenant?.moneda);
+    const listaMiembros = (miembros ?? []) as Array<{ user_id: string; role: string }>;
+
+    await Promise.allSettled([
+      enviarCorreoPedidoNuevo(supabase, tenantId, listaMiembros, {
+        folio: pedido.folio,
+        negocio: nombreNegocio,
+        cliente,
+        entrega,
+        total: pedido.total,
+        moneda,
+      }),
+      enviarSmsPedidoNuevo(supabase, tenantId, listaMiembros, (cat?.whatsapp as string | null) ?? null, {
+        folio: pedido.folio,
+        negocio: nombreNegocio,
+        cliente,
+        entrega,
+        total: pedido.total,
+        moneda,
+      }),
+    ]);
   } catch (error) {
     console.error("[catalogo/pedido] no se pudo avisar al dueño:", error);
+  }
+}
+
+async function enviarCorreoPedidoNuevo(
+  supabase: ReturnType<typeof createSupabaseServiceRoleClient>,
+  tenantId: string,
+  miembros: Array<{ user_id: string; role: string }>,
+  datos: {
+    folio: number;
+    negocio: string;
+    cliente: string;
+    entrega: "recoger" | "domicilio";
+    total: number;
+    moneda: "MXN" | "USD" | "EUR";
+  }
+): Promise<void> {
+  const limite = await consumirRateLimit(`correo-pedido:${tenantId}`, 20, 60 * 60);
+  if (!limite.permitido) return;
+
+  const correos = await Promise.all(
+    miembros.map(async (m) => {
+      const { data } = await supabase.auth.admin.getUserById(m.user_id);
+      return data.user?.email ?? null;
+    })
+  );
+  const destinatarios = [...new Set(correos.filter((c): c is string => Boolean(c)))];
+  if (destinatarios.length === 0) return;
+
+  const { subject, html } = construirCorreoPedidoNuevo(datos);
+  for (const to of destinatarios) {
+    await sendCorreoNovedad({ to, nombre: "", negocio: "" }, () => ({ subject, html }));
+  }
+}
+
+async function enviarSmsPedidoNuevo(
+  supabase: ReturnType<typeof createSupabaseServiceRoleClient>,
+  tenantId: string,
+  miembros: Array<{ user_id: string; role: string }>,
+  telefonoCatalogo: string | null,
+  datos: {
+    folio: number;
+    negocio: string;
+    cliente: string;
+    entrega: "recoger" | "domicilio";
+    total: number;
+    moneda: "MXN" | "USD" | "EUR";
+  }
+): Promise<void> {
+  if (!smsActivo()) return;
+
+  const dueno = miembros.find((m) => m.role === "SUPER_ADMIN");
+  let telefonoDestino: string | null = null;
+
+  if (dueno) {
+    const { data: contacto } = await supabase
+      .from("contacto_usuarios")
+      .select("telefono, avisos_whatsapp")
+      .eq("user_id", dueno.user_id)
+      .maybeSingle();
+
+    if (contacto) {
+      // Si el dueño tiene celular registrado pero apagó avisos en Mi Perfil, se respeta.
+      if (!contacto.avisos_whatsapp) return;
+      telefonoDestino = (contacto.telefono as string | null) ?? null;
+    } else {
+      // Sin celular en Mi Perfil: respaldo al número configurado en Catálogo en línea.
+      telefonoDestino = telefonoCatalogo;
+    }
+  } else {
+    telefonoDestino = telefonoCatalogo;
+  }
+
+  if (!telefonoDestino) return;
+
+  const limite = await consumirRateLimit(`sms-pedido:${tenantId}`, LIMITE_SMS_PEDIDO_POR_HORA, 60 * 60);
+  if (!limite.permitido) return;
+
+  const texto = textoPedidoNuevoSMS({
+    folio: datos.folio,
+    negocio: datos.negocio,
+    cliente: datos.cliente,
+    entrega: datos.entrega,
+    total: formatMoneda(datos.total, datos.moneda),
+    enlace: `${getAppUrl()}/es/orders`,
+  });
+
+  const resultado = await enviarSMS(telefonoDestino, texto);
+  if (!resultado.enviado && resultado.motivo === "error") {
+    console.error(`[catalogo/pedido] fallo envio SMS Relayion (${tenantId}): ${resultado.error}`);
   }
 }

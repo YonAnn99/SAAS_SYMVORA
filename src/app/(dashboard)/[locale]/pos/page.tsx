@@ -56,6 +56,7 @@ import { calculateSaleTotals, completeSale, corregirVenta } from "@/features/pos
 import { useCorreccionVenta } from "@/features/pos/hooks/use-correccion-venta";
 import { useEdicionPedido } from "@/features/pos/hooks/use-edicion-pedido";
 import { editarPedido } from "@/features/pedidos/pedidos-service";
+import { contextoDePedido, lealtadParaRpc, type ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
 import { codigoDeErrorPedido } from "@/features/pedidos/transiciones";
 import type { Pedido } from "@/features/pedidos/types";
 import type { VentaGuardada } from "@/features/sales/sale-receipt-builder";
@@ -78,7 +79,7 @@ import { CheckoutPanel } from "@/features/pos/components/checkout-panel";
 import { CobroDialog } from "@/features/pos/components/cobro-dialog";
 import type { PagosDivididosProps } from "@/features/pos/components/pagos-divididos-panel";
 import { MobileCartBar } from "@/features/pos/components/mobile-cart-bar";
-import { GuardarPedidoPos } from "@/features/pos/components/guardar-pedido-pos";
+import { GuardarPedidoBoton, GuardarPedidoDialog } from "@/features/pos/components/guardar-pedido-pos";
 import {
   PosSearchBar,
   SIN_LISTA,
@@ -299,10 +300,27 @@ export default function POSPage() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   // Ventana de cobro (metodo de pago, dividido, efectivo y confirmacion).
   const [cobroAbierto, setCobroAbierto] = useState(false);
+  // «Guardar pedido» abre su propio diálogo FUERA del cobro (no se apilan). Mientras está abierto, el cobro se
+  // oculta sin cerrarse: «Volver» devuelve el método de pago tal como estaba.
+  const [pedidoAbierto, setPedidoAbierto] = useState(false);
+  // Cambia en cada apertura: el formulario del pedido arranca con el cliente del carrito.
+  const [aperturaPedido, setAperturaPedido] = useState(0);
 
   // Tarjeta de lealtad de la venta (migracion 115). Sin programa activo todo
   // es null y el cobro sigue el camino de siempre.
   const lealtad = usePosLealtad(tenantId);
+  // Tarjeta de Armada del carrito que se guarda con un pedido (migración 168). Solo plan especial:
+  // en otros negocios la lealtad del pedido no existe y el pedido se guarda como siempre.
+  const contextoLealtadPedido: ContextoLealtadPedido | null =
+    lealtad.dinamicas && lealtad.tarjeta
+      ? {
+          tarjetaId: lealtad.tarjeta.id,
+          canjear: lealtad.canjear,
+          canjearPuntos: lealtad.canjearPuntos,
+          prestada: lealtad.prestada,
+          usarCupon: lealtad.usarCupon,
+        }
+      : null;
 
   // Corregir una venta ya cobrada (migracion 137): el detalle de la venta deja
   // la correccion pendiente y aqui se carga en el carrito, con su cliente, su
@@ -422,7 +440,7 @@ export default function POSPage() {
               nombre: product.nombre,
               cantidad: Number(r.cantidad),
               precioUnitario: variant ? variantPrice(variant, product) : product.precio_venta,
-              descuento: 0,
+              descuento: Number(r.descuento ?? 0),
               unidad_medida: unidadDeVenta(product, variant),
             });
             continue;
@@ -436,10 +454,13 @@ export default function POSPage() {
           nombre: r.nombre,
           cantidad: Number(r.cantidad),
           precioUnitario: Number(r.precio_unitario),
-          descuento: 0,
+          descuento: Number(r.descuento ?? 0),
           unidad_medida: unidadDePedido(r.unidad),
         });
       }
+      // La tarjeta de Armada del pedido vuelve con sus marcas (canjear, puntos, prestada, cupón).
+      const contextoTarjeta = contextoDePedido(pedido);
+      if (contextoTarjeta) void lealtad.adjuntarPedido(contextoTarjeta);
       if (sinCatalogo.length > 0) {
         toast.warning(tEdicion("missing", { productos: sinCatalogo.join(", ") }), { duration: 12000 });
       }
@@ -466,7 +487,13 @@ export default function POSPage() {
     try {
       await editarPedido(
         edicion.pedidoId,
-        items.map((i) => ({ producto_id: i.productId, variante_id: i.varianteId, cantidad: i.cantidad }))
+        items.map((i) => ({
+          producto_id: i.productId,
+          variante_id: i.varianteId,
+          cantidad: i.cantidad,
+          descuento: i.descuento,
+        })),
+        lealtadParaRpc(contextoLealtadPedido)
       );
       toast.success(tEdicion("saved", { folio: edicion.folio }));
       terminarEdicion();
@@ -945,13 +972,11 @@ export default function POSPage() {
       : customers.find((c) => c.id === selectedCustomer) ?? null;
   const customerName = selectedCustomerObj?.nombre ?? null;
   const guardarPedidoPos = (
-    <GuardarPedidoPos
-      tenantId={tenantId ?? ""}
+    <GuardarPedidoBoton
       items={items}
-      cliente={selectedCustomerObj ? { nombre: selectedCustomerObj.nombre, telefono: selectedCustomerObj.telefono ?? null } : null}
-      onGuardado={() => {
-        clearCart();
-        setCobroAbierto(false);
+      onAbrir={() => {
+        setAperturaPedido((n) => n + 1);
+        setPedidoAbierto(true);
       }}
     />
   );
@@ -1575,8 +1600,25 @@ export default function POSPage() {
         </SheetContent>
       </Sheet>
 
+      {!edicion && (
+        <GuardarPedidoDialog
+          key={aperturaPedido}
+          tenantId={tenantId ?? ""}
+          items={items}
+          cliente={selectedCustomerObj ? { nombre: selectedCustomerObj.nombre, telefono: selectedCustomerObj.telefono ?? null } : null}
+          lealtad={contextoLealtadPedido}
+          abierto={pedidoAbierto}
+          onAbiertoChange={setPedidoAbierto}
+          onGuardado={() => {
+            clearCart();
+            setPedidoAbierto(false);
+            setCobroAbierto(false);
+          }}
+        />
+      )}
+
       <CobroDialog
-        open={cobroAbierto}
+        open={cobroAbierto && !pedidoAbierto}
         onOpenChange={setCobroAbierto}
         total={totalsCobro.total}
         itemCount={itemCount}

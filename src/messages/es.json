@@ -1411,7 +1411,7 @@
       "address": "Dirección de entrega",
       "customerMessage": "Mensaje para el cliente (opcional)",
       "internalNote": "Nota interna (opcional)",
-      "note": "El descuento del punto de venta no se guarda en el pedido: se aplica al cobrarlo.",
+      "note": "El descuento del carrito se guarda con el pedido. Los descuentos de la tarjeta de lealtad se calculan al cobrarlo.",
       "back": "Volver",
       "save": "Guardar pedido",
       "saved": "Pedido #{folio} guardado. Cóbralo desde Pedidos cuando lo pague.",
@@ -2779,6 +2779,7 @@
       "hasSale": "Ya está registrado como venta: el stock ya bajó.",
       "shipping": "Envío a domicilio: {monto}. No está en la venta: cóbralo aparte.",
       "shippingFree": "Envío a domicilio: gratis.",
+      "loyaltyPending": "Tarjeta de lealtad: los descuentos de la tarjeta se calculan al cobrar.",
       "shippingNone": "Envío a domicilio: no definiste un costo, confírmalo con el cliente.",
       "needSalesPermission": "Para confirmar necesitas el permiso de registrar ventas."
     },
