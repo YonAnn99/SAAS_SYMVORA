@@ -4006,8 +4006,6 @@
       "receiveOrders": "Receive orders on the page",
       "receiveOrdersHint": "Your customers send their order from the catalog and you track it in Orders. When off, orders keep going through WhatsApp.",
       "receiveOrdersPlan": "Available from the Pro plan.",
-      "smsOrders": "Text me for each order",
-      "smsOrdersHint": "A text goes to the owner's phone (or the catalog WhatsApp) for each new order. The alert also arrives by email and in the bell.",
       "shippingCost": "Home delivery cost (optional)",
       "shippingPlaceholder": "E.g. 30",
       "shippingHint": "Your customer sees it when choosing \"Home delivery\". Empty: you tell them you will confirm the cost. 0: free shipping. Shipping is not part of the sale: you collect it separately.",

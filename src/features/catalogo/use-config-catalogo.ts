@@ -72,7 +72,6 @@ export function useConfigCatalogo() {
             color: null,
             portada_url: null,
             recibir_pedidos: false,
-            sms_pedidos: false,
             costo_envio: null,
             plazo_retiro_dias: null,
           }

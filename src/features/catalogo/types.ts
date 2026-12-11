@@ -85,8 +85,6 @@ export interface CatalogoConfig {
   portada_url: string | null;
   /** Guarda los pedidos del cliente final (141); apagado de fábrica. Solo con el plan que lo incluye. */
   recibir_pedidos: boolean;
-  /** Aviso por SMS (Relayion) de cada pedido nuevo (170). Solo con pedidos activos y la bandera de avisos encendida. */
-  sms_pedidos: boolean;
   /** Costo de envío a domicilio (144); NULL = «el negocio confirma el costo», 0 = gratis. */
   costo_envio: number | null;
   /** Días para recoger el pedido (146); NULL = no se muestra. */

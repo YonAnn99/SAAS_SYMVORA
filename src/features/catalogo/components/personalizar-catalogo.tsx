@@ -6,7 +6,6 @@ import { useRef, useState } from "react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { ImagePlus, Loader2, Trash2 } from "lucide-react";
-import { AVISOS_CELULAR_ACTIVOS } from "@/lib/avisos-celular-flag";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -65,7 +64,6 @@ export function PersonalizarCatalogo({
   const [mostrarPrecios, setMostrarPrecios] = useState(borrador.mostrar_precios);
   const [mostrarAgotados, setMostrarAgotados] = useState(borrador.mostrar_agotados);
   const [recibirPedidos, setRecibirPedidos] = useState(borrador.recibir_pedidos);
-  const [smsPedidos, setSmsPedidos] = useState(borrador.sms_pedidos ?? false);
   const [plazoRetiro, setPlazoRetiro] = useState(borrador.plazo_retiro_dias ? String(borrador.plazo_retiro_dias) : "");
   const [costoEnvio, setCostoEnvio] = useState(() => {
     const c = costoEnvioDeBase(borrador.costo_envio);
@@ -89,9 +87,6 @@ export function PersonalizarCatalogo({
   const errorColor = colorListo && !PATRON_COLOR.test(colorListo) ? t("colorInvalid") : null;
   const colorVista = colorListo && !errorColor ? colorListo : AZUL_SYMVORA;
 
-  // El SMS solo existe con pedidos activos, con el plan y con la bandera de avisos al celular encendida.
-  const smsListo = smsPedidos && recibirPedidos && planConPedidos && AVISOS_CELULAR_ACTIVOS;
-
   const cambios =
     !guardado ||
     guardado.slug !== slugListo ||
@@ -99,7 +94,6 @@ export function PersonalizarCatalogo({
     guardado.mostrar_precios !== mostrarPrecios ||
     guardado.mostrar_agotados !== mostrarAgotados ||
     Boolean(guardado.recibir_pedidos) !== recibirPedidos ||
-    Boolean(guardado.sms_pedidos) !== smsListo ||
     costoEnvioDeBase(guardado.costo_envio) !== (envioListo ?? null) ||
     (guardado.plazo_retiro_dias ?? null) !== plazoListo ||
     (guardado.mensaje ?? "") !== mensaje.trim() ||
@@ -138,7 +132,6 @@ export function PersonalizarCatalogo({
         mostrar_precios: mostrarPrecios,
         mostrar_agotados: mostrarAgotados,
         recibir_pedidos: recibirPedidos && planConPedidos,
-        sms_pedidos: smsListo,
         costo_envio: envioListo ?? null,
         plazo_retiro_dias: plazoListo,
         mensaje: mensaje.trim() ? mensaje.trim().slice(0, MENSAJE_MAX) : null,
@@ -352,16 +345,6 @@ export function PersonalizarCatalogo({
               aria-label={t("receiveOrders")}
             />
           </div>
-
-          {recibirPedidos && planConPedidos && AVISOS_CELULAR_ACTIVOS && (
-            <div className="flex items-center justify-between gap-4">
-              <div className="space-y-0.5">
-                <Label className="text-xs">{t("smsOrders")}</Label>
-                <p className="text-[11px] text-muted-foreground">{t("smsOrdersHint")}</p>
-              </div>
-              <Switch checked={smsPedidos} onCheckedChange={setSmsPedidos} aria-label={t("smsOrders")} />
-            </div>
-          )}
 
           {recibirPedidos && planConPedidos && (
             <div className="space-y-1.5">

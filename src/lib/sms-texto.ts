@@ -75,7 +75,7 @@ export function textoCorteCajaSMS(valores: ValoresPlantilla<"corte_caja">): stri
 }
 
 /**
- * Sin el nombre del cliente final: el SMS pasa por Relayion y el dato personal no debe salir de SYMVORA.
+ * Sin el nombre del cliente final: el dato personal no debe salir de SYMVORA hacia el proveedor de SMS.
  */
 export interface ValoresPedidoNuevoSMS {
   folio: number;

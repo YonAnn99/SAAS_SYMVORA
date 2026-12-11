@@ -4,7 +4,6 @@ import { cabecerasRateLimit, consumirRateLimit, obtenerIpCliente } from "@/lib/r
 import { verificarTurnstile } from "@/lib/turnstile.server";
 import { construirCorreoPedidoNuevo, sendCorreoNovedad } from "@/lib/email";
 import { monedaDe } from "@/lib/money";
-import { enviarSmsPedidoNuevo } from "@/lib/avisos-pedido-sms";
 import { aE164 } from "@/lib/telefono";
 import { nombreAltaValido, limpiarNombre } from "@/features/lealtad/lealtad";
 import { slugValido } from "@/features/catalogo/slug";
@@ -117,9 +116,8 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
 }
 
 /**
- * Aviso por correo (y por SMS vía Relayion) cuando entra un pedido nuevo del catálogo en línea.
+ * Aviso por correo cuando entra un pedido nuevo del catálogo en línea.
  * - Correo: a dueños y administradores, tope de 20 por hora y negocio.
- * - SMS (Relayion): ver `lib/avisos-pedido-sms.ts` (bandera, destinatario y topes).
  * No se envía a demos (la base ya no admite pedidos ahí).
  */
 async function avisarDuenosDePedido(
@@ -132,7 +130,7 @@ async function avisarDuenosDePedido(
   try {
     const { data: cat } = await supabase
       .from("catalogos_en_linea")
-      .select("tenant_id, whatsapp, sms_pedidos")
+      .select("tenant_id")
       .eq("slug", slug)
       .maybeSingle();
     const tenantId = cat?.tenant_id as string | undefined;
@@ -156,13 +154,6 @@ async function avisarDuenosDePedido(
         folio: pedido.folio,
         negocio: nombreNegocio,
         cliente,
-        entrega,
-        total: pedido.total,
-        moneda,
-      }),
-      enviarSmsPedidoNuevo(supabase, tenantId, listaMiembros, (cat?.whatsapp as string | null) ?? null, cat?.sms_pedidos === true, {
-        folio: pedido.folio,
-        negocio: nombreNegocio,
         entrega,
         total: pedido.total,
         moneda,

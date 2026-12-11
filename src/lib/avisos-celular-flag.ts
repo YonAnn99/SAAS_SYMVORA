@@ -3,8 +3,8 @@
  *
  * Mientras este apagado, la interfaz pide el celular pero NO promete avisos:
  * se ocultan las leyendas de Suscripcion y Mi perfil y el interruptor "Recibir
- * avisos". Encenderlo cuando WhatsApp (`WHATSAPP_TOKEN`) o Relayion
- * (`RELAYION_API_KEY`) esten configurados: `NEXT_PUBLIC_AVISOS_CELULAR=1` en Vercel y
+ * avisos". Encenderlo cuando WhatsApp (`WHATSAPP_TOKEN`) o el proveedor de SMS
+ * esten configurados: `NEXT_PUBLIC_AVISOS_CELULAR=1` en Vercel y
  * en `.env.local`. Como toda variable `NEXT_PUBLIC_`, requiere redeploy.
  *
  * Archivo aparte de `feature-flags.ts` a proposito: ese importa `next/server`
