@@ -78,6 +78,9 @@ const TOPE_MONTON = 0.14;
 /** Radio de influencia del dedo, px, y fuerza del empuje. */
 const RADIO_DEDO = 110;
 const FUERZA_DEDO = 5;
+/** Impulso máximo del scroll por evento (px/cuadro) y subida máxima del resorte (px). */
+const IMPULSO_MAX = 2.5;
+const SUBIDA_MAX = 6;
 
 /** Cantidad de copos según el ancho: menos en pantallas angostas o táctiles. */
 function cantidadPara(ancho: number, tactil: boolean): number {
@@ -141,7 +144,6 @@ export function NieveNavidena() {
     const acumula = acumulaNieve(pathname);
     const factorVelocidad = acumula ? 1 : FACTOR_VELOCIDAD_APP;
     const dispersos: Disperso[] = [];
-    let scrollAnterior = window.scrollY;
 
     const medir = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX);
@@ -191,16 +193,27 @@ export function NieveNavidena() {
     const alSoltar = () => {
       dedo = null;
     };
+    // Posición anterior de cada elemento que hace scroll (la landing desplaza un
+    // contenedor interno, no la ventana, y el scroll de un elemento no sube a window).
+    const posicionesScroll = new WeakMap<EventTarget, number>();
     // Scroll en la landing: el montón se dispersa en copos que salen volando.
-    const alScroll = () => {
-      const y = window.scrollY;
-      const dy = y - scrollAnterior;
-      const d = Math.abs(dy);
-      scrollAnterior = y;
-      if (!acumula || d < 1 || montón.length === 0) return;
+    const alScroll = (e: Event) => {
+      const objetivo = e.target;
+      const esDocumento = objetivo === document || objetivo === window || objetivo === null;
+      const y = esDocumento
+        ? window.scrollY
+        : (objetivo as HTMLElement).scrollTop ?? 0;
+      const anterior = posicionesScroll.get(objetivo ?? window) ?? y;
+      posicionesScroll.set(objetivo ?? window, y);
+      const dy = y - anterior;
+      // Solo al bajar: subir el scroll no toca la nieve.
+      if (!acumula || dy < 1 || montón.length === 0) return;
+      const d = dy;
       // Impulso: el montón se sacude en sentido contrario al scroll, con variación por columna.
+      // Tope por evento: un scroll rápido no puede disparar el montón de un golpe.
+      const impulso = Math.max(-IMPULSO_MAX, Math.min(IMPULSO_MAX, -dy * 0.08));
       for (let i = 0; i < vel.length; i++) {
-        vel[i] += -dy * 0.08 * (0.4 + Math.random() * 0.6);
+        vel[i] += impulso * (0.4 + Math.random() * 0.6);
       }
       const quita = d * 0.12;
       for (let i = 0; i < montón.length; i++) {
@@ -295,6 +308,10 @@ export function NieveNavidena() {
           if (h < 0) {
             desplaz[i] = -montón[i];
             vel[i] = 0;
+          } else if (desplaz[i] > SUBIDA_MAX) {
+            // El resorte solo sube unos px: el montón no se levanta de golpe al subir el scroll.
+            desplaz[i] = SUBIDA_MAX;
+            vel[i] = 0;
           } else if (h > tope) {
             desplaz[i] = tope - montón[i];
             vel[i] = 0;
@@ -359,7 +376,8 @@ export function NieveNavidena() {
     window.addEventListener("pointermove", alMover, opciones);
     window.addEventListener("pointerup", alSoltar, opciones);
     window.addEventListener("pointercancel", alSoltar, opciones);
-    window.addEventListener("scroll", alScroll, opciones);
+    // Captura en `document`: el evento `scroll` de un contenedor interno no sube a window.
+    document.addEventListener("scroll", alScroll, { ...opciones, capture: true });
 
     return () => {
       idle.cancelar();
@@ -370,7 +388,7 @@ export function NieveNavidena() {
       window.removeEventListener("pointermove", alMover);
       window.removeEventListener("pointerup", alSoltar);
       window.removeEventListener("pointercancel", alSoltar);
-      window.removeEventListener("scroll", alScroll);
+      document.removeEventListener("scroll", alScroll, { capture: true });
       pausar();
       ctx.clearRect(0, 0, ancho, alto);
     };
