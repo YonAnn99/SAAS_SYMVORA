@@ -712,6 +712,10 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
   - La 125 la conserva, con los triggers `trg_productos_oculto_a_catalogo(_upd)` que copian sus cambios a
     `catalogo_productos`.
   - Ya nada la lee. Después del deploy del módulo, otra migración quita los triggers y la columna.
+- **Cómo ve el cliente los productos** (2026-12-11, sin migración): selector de cuadrícula, lista o grande junto al buscador
+  (`features/catalogo/components/selector-disposicion.tsx`). Las categorías van en un modal «Filtros» (botón junto al buscador,
+  `components/filtros-catalogo.tsx`, mismo patrón que Productos); filtra por VARIAS categorías (migración 167: `_catalogo_categorias` acepta el nombre de una o un arreglo JSON; `features/catalogo/categorias-filtro.ts`). La elección es del CLIENTE y se guarda en su navegador
+  (`symvora-catalogo-vista:<slug>`, `features/catalogo/disposicion.ts`); por defecto, la cuadrícula de siempre.
 - **Lectura pública:** `catalogo_publico(slug)` y `catalogo_publico_productos(...)` son las ÚNICAS funciones para `anon`.
   - Envuelven `_catalogo_encabezado` y `_catalogo_pagina`, que son internas.
   - Devuelven NULL si el catálogo está apagado, el negocio es demo o está en solo lectura.

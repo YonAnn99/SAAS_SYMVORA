@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { headers } from "next/headers";
 import { consumirRateLimit, obtenerIpCliente } from "@/lib/rate-limit";
 import { slugValido } from "./slug";
+import { normalizarCategoriasParam } from "./categorias-filtro";
 import type { CatalogoEncabezado, CatalogoPagina, PedidoPublico } from "./types";
 
 /**
@@ -36,7 +37,7 @@ export async function consultarProductosCatalogo(
   const { data, error } = await clienteAnonimo().rpc("catalogo_publico_productos", {
     p_slug: slug,
     p_busqueda: opciones.busqueda?.slice(0, 80) || null,
-    p_categoria: opciones.categoria?.slice(0, 120) || null,
+    p_categoria: normalizarCategoriasParam(opciones.categoria),
     p_offset: Math.max(0, Math.floor(opciones.offset ?? 0)),
     p_limite: POR_PAGINA,
   });

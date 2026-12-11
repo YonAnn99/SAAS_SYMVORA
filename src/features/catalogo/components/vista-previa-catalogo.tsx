@@ -7,10 +7,11 @@ import { Button } from "@/components/ui/button";
 import { mensajeErrorCatalogo, obtenerVistaPrevia, obtenerVistaPreviaProductos } from "../catalogo-service";
 import type { CatalogoEncabezado, CatalogoPagina } from "../types";
 import { CatalogoVista, type FuenteCatalogo } from "./catalogo-vista";
+import { codificarCategorias } from "../categorias-filtro";
 
-const fuentePrevia: FuenteCatalogo = async (busqueda, categoria, offset) => {
+const fuentePrevia: FuenteCatalogo = async (busqueda, categorias, offset) => {
   try {
-    return await obtenerVistaPreviaProductos(busqueda, categoria, offset);
+    return await obtenerVistaPreviaProductos(busqueda, codificarCategorias(categorias), offset);
   } catch (error) {
     return { error: mensajeErrorCatalogo(error) };
   }

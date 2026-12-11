@@ -27,12 +27,20 @@ import {
 } from "../pedido";
 import type { CatalogoEncabezado, CatalogoPagina, CatalogoProducto, CatalogoVariante } from "../types";
 import { FormularioPedido } from "./formulario-pedido";
+import { SelectorDisposicion } from "./selector-disposicion";
+import { BotonFiltros, HojaFiltros } from "./filtros-catalogo";
+import { Hoja } from "./hoja";
+import { codificarCategorias } from "../categorias-filtro";
+import {
+  clasesContenedor,
+  claveDisposicion,
+  DISPOSICION_INICIAL,
+  leerDisposicion,
+  type DisposicionProductos,
+} from "../disposicion";
 import { Foto, GaleriaProducto } from "./galeria-producto";
 import { almacenDelNavegador, leerPedidosGuardados, type PedidoGuardado } from "../mis-pedidos";
 import { textoDescripcion } from "../descripcion";
-
-/** Categorías visibles antes de «Ver más categorías». */
-const LIMITE_CATEGORIAS = 8;
 
 /** Moneda del negocio para todas las partes del catálogo (la pone `CatalogoVista`). */
 const MonedaCatalogo = createContext<Moneda>("MXN");
@@ -71,16 +79,17 @@ const suscribirNada = () => () => {};
 /** Búsqueda y "Cargar más": la API pública o, en la vista previa, el RPC del equipo. */
 export type FuenteCatalogo = (
   busqueda: string,
-  categoria: string | null,
+  categorias: string[],
   offset: number,
   signal: AbortSignal
 ) => Promise<CatalogoPagina | { error: string }>;
 
 function fuentePublica(slug: string): FuenteCatalogo {
-  return async (busqueda, categoria, offset, signal) => {
+  return async (busqueda, categorias, offset, signal) => {
     const params = new URLSearchParams();
     if (busqueda.trim()) params.set("q", busqueda.trim());
-    if (categoria) params.set("categoria", categoria);
+    const cat = codificarCategorias(categorias);
+    if (cat) params.set("categoria", cat);
     if (offset) params.set("offset", String(offset));
     const res = await fetch(`/api/catalogo/${slug}/productos?${params}`, { signal });
     if (!res.ok) {
@@ -129,12 +138,39 @@ export function CatalogoVista({
   const [productos, setProductos] = useState(paginaInicial.productos);
   const [total, setTotal] = useState(paginaInicial.total);
   const [busqueda, setBusqueda] = useState("");
-  const [categoria, setCategoria] = useState<string | null>(null);
-  const [verTodasCategorias, setVerTodasCategorias] = useState(false);
+  const [categoriasElegidas, setCategoriasElegidas] = useState<string[]>([]);
+  const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [elegido, setElegido] = useState<CatalogoProducto | null>(null);
   const [carritoAbierto, setCarritoAbierto] = useState(false);
+  // Cómo se ven los productos (cuadrícula, lista o grande): lo recuerda este navegador por negocio.
+  // Lo guardado se lee con useSyncExternalStore (en el servidor y al hidratar, la cuadrícula).
+  const disposicionGuardada = useSyncExternalStore(
+    suscribirNada,
+    () => {
+      if (vistaPrevia || !slug) return DISPOSICION_INICIAL;
+      try {
+        return leerDisposicion(window.localStorage.getItem(claveDisposicion(slug)));
+      } catch {
+        return DISPOSICION_INICIAL; // Sin almacenamiento: la cuadrícula de siempre.
+      }
+    },
+    () => DISPOSICION_INICIAL
+  );
+  // Elección de esta sesión (manda sobre lo guardado mientras la pestaña vive).
+  const [elegida, setElegida] = useState<DisposicionProductos | null>(null);
+  const disposicion = elegida ?? disposicionGuardada;
+  function cambiarDisposicion(d: DisposicionProductos) {
+    setElegida(d);
+    if (vistaPrevia || !slug) return;
+    try {
+      window.localStorage.setItem(claveDisposicion(slug), d);
+    } catch {
+      // Navegación privada: la elección dura lo que la pestaña.
+    }
+  }
+
   // «Mis pedidos»: lo que el navegador recuerda de este negocio (solo con pedidos activos y fuera de la vista previa).
   const [misPedidos, setMisPedidos] = useState<PedidoGuardado[]>([]);
   const [misPedidosAbierto, setMisPedidosAbierto] = useState(false);
@@ -148,14 +184,14 @@ export function CatalogoVista({
   const temporizador = useRef<number | null>(null);
   const peticion = useRef<AbortController | null>(null);
 
-  async function consultar(q: string, cat: string | null, offset: number) {
+  async function consultar(q: string, cats: string[], offset: number) {
     peticion.current?.abort();
     const control = new AbortController();
     peticion.current = control;
     setCargando(true);
     setError(null);
     try {
-      const pagina = await consultarFuente(q, cat, offset, control.signal);
+      const pagina = await consultarFuente(q, cats, offset, control.signal);
       if (control.signal.aborted) return;
       if ("error" in pagina) {
         setError(pagina.error);
@@ -173,12 +209,12 @@ export function CatalogoVista({
   function cambiarBusqueda(texto: string) {
     setBusqueda(texto);
     if (temporizador.current) window.clearTimeout(temporizador.current);
-    temporizador.current = window.setTimeout(() => void consultar(texto, categoria, 0), 300);
+    temporizador.current = window.setTimeout(() => void consultar(texto, categoriasElegidas, 0), 300);
   }
 
-  function cambiarCategoria(cat: string | null) {
-    setCategoria(cat);
-    void consultar(busqueda, cat, 0);
+  function cambiarCategorias(lista: string[]) {
+    setCategoriasElegidas(lista);
+    void consultar(busqueda, lista, 0);
   }
 
   function agregar(producto: CatalogoProducto, variante: CatalogoVariante | null, cantidad = 1) {
@@ -288,10 +324,11 @@ export function CatalogoVista({
         )}
       </header>
 
-      {/* Buscador y categorías: siempre a la vista */}
+      {/* Buscador, filtros y vista: siempre a la vista; las categorías van en el modal de Filtros */}
       <div className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto max-w-5xl space-y-2 px-4 py-3">
-          <label className="relative block">
+          <div className="flex items-center gap-2">
+          <label className="relative block min-w-0 flex-1">
             <span className="sr-only">Buscar productos</span>
             <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden="true" />
             <input
@@ -306,37 +343,29 @@ export function CatalogoVista({
             )}
           </label>
           {encabezado.categorias.length > 0 && (
-            <div className="flex flex-col items-start gap-2">
-              {/* Varias líneas en vez de una franja deslizable: todas las categorías se ven y se tocan. */}
-              <div className="flex flex-wrap gap-2">
-                <Chip activo={categoria === null} color={color} tinta={tinta} onClick={() => cambiarCategoria(null)}>
-                  Todo
-                </Chip>
-                {(verTodasCategorias ? encabezado.categorias : encabezado.categorias.slice(0, LIMITE_CATEGORIAS)).map((c) => (
-                  <Chip
-                    key={c.nombre}
-                    activo={categoria === c.nombre}
-                    color={color}
-                    tinta={tinta}
-                    onClick={() => cambiarCategoria(categoria === c.nombre ? null : c.nombre)}
-                  >
-                    {c.nombre}
-                  </Chip>
-                ))}
-              </div>
-              {encabezado.categorias.length > LIMITE_CATEGORIAS && (
-                <button
-                  type="button"
-                  onClick={() => setVerTodasCategorias((v) => !v)}
-                  aria-expanded={verTodasCategorias}
-                  className="text-sm font-medium underline underline-offset-4 hover:opacity-80"
-                  style={{ color }}
+            <BotonFiltros conteo={categoriasElegidas.length} color={color} onAbrir={() => setFiltrosAbiertos(true)} />
+          )}
+          <SelectorDisposicion valor={disposicion} onCambiar={cambiarDisposicion} color={color} tinta={tinta} />
+          </div>
+          {categoriasElegidas.length > 0 && (
+            <div className="flex flex-wrap gap-2">
+              {categoriasElegidas.map((c) => (
+                <span
+                  key={c}
+                  style={{ backgroundColor: color, color: tinta }}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-full py-1 pr-1 pl-3 text-sm font-medium"
                 >
-                  {verTodasCategorias
-                    ? "Ver menos categorías"
-                    : `Ver más categorías (${encabezado.categorias.length - LIMITE_CATEGORIAS})`}
-                </button>
-              )}
+                  <span className="truncate">{c}</span>
+                  <button
+                    type="button"
+                    onClick={() => cambiarCategorias(categoriasElegidas.filter((x) => x !== c))}
+                    aria-label={`Quitar categoría ${c}`}
+                    className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-black/10"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </span>
+              ))}
             </div>
           )}
         </div>
@@ -345,7 +374,7 @@ export function CatalogoVista({
       <main className="mx-auto max-w-5xl px-4 pt-4 pb-32">
         {error && <p className="mb-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">{error}</p>}
 
-        {destacados.length > 0 && !busqueda && !categoria && (
+        {destacados.length > 0 && !busqueda && categoriasElegidas.length === 0 && (
           <section className="mb-6" aria-label="Destacados">
             <h2 className="mb-2 flex items-center gap-1.5 text-base font-semibold">
               <Star className="h-4 w-4" style={{ color, fill: color }} aria-hidden="true" />
@@ -371,10 +400,10 @@ export function CatalogoVista({
         {productos.length === 0 && !cargando ? (
           <div className="py-16 text-center text-slate-500">
             <Package className="mx-auto mb-2 h-10 w-10 text-slate-300" aria-hidden="true" />
-            <p>{busqueda || categoria ? "No encontramos productos con esa búsqueda." : "Aún no hay productos publicados."}</p>
+            <p>{busqueda || categoriasElegidas.length > 0 ? "No encontramos productos con esa búsqueda." : "Aún no hay productos publicados."}</p>
           </div>
         ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <ul className={clasesContenedor(disposicion)}>
             {productos.map((p) => (
               <li key={p.id}>
                 <TarjetaProducto
@@ -384,6 +413,7 @@ export function CatalogoVista({
                   enCarrito={montado ? (enCarrito.get(p.id) ?? 0) : 0}
                   onElegir={() => elegir(p)}
                   onVerDetalle={() => verDetalle(p)}
+                  disposicion={disposicion}
                 />
               </li>
             ))}
@@ -395,7 +425,7 @@ export function CatalogoVista({
             <button
               type="button"
               disabled={cargando}
-              onClick={() => void consultar(busqueda, categoria, productos.length)}
+              onClick={() => void consultar(busqueda, categoriasElegidas, productos.length)}
               className="h-11 rounded-full border border-slate-300 bg-white px-6 text-sm font-medium disabled:opacity-60"
             >
               {cargando ? "Cargando…" : `Cargar más (${total - productos.length})`}
@@ -467,6 +497,17 @@ export function CatalogoVista({
         </Hoja>
       )}
 
+      {filtrosAbiertos && (
+        <HojaFiltros
+          categorias={encabezado.categorias}
+          seleccionadas={categoriasElegidas}
+          color={color}
+          tinta={tinta}
+          onAplicar={(lista) => cambiarCategorias(lista)}
+          onCerrar={() => setFiltrosAbiertos(false)}
+        />
+      )}
+
       {carritoAbierto && (
         <HojaCarrito
           negocio={encabezado.negocio}
@@ -486,32 +527,6 @@ export function CatalogoVista({
   );
 }
 
-function Chip({
-  activo,
-  color,
-  tinta,
-  onClick,
-  children,
-}: {
-  activo: boolean;
-  color: string;
-  tinta: string;
-  onClick: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={activo}
-      style={activo ? { backgroundColor: color, color: tinta, borderColor: color } : undefined}
-      className="h-9 shrink-0 rounded-full border border-slate-200 bg-white px-4 text-sm whitespace-nowrap text-slate-700"
-    >
-      {children}
-    </button>
-  );
-}
-
 function TarjetaProducto({
   producto,
   color,
@@ -519,6 +534,7 @@ function TarjetaProducto({
   enCarrito,
   onElegir,
   onVerDetalle,
+  disposicion = "cuadricula",
 }: {
   producto: CatalogoProducto;
   color: string;
@@ -526,7 +542,9 @@ function TarjetaProducto({
   enCarrito: number;
   onElegir: () => void;
   onVerDetalle: () => void;
+  disposicion?: DisposicionProductos;
 }) {
+  const enLista = disposicion === "lista";
   const moneda = useContext(MonedaCatalogo);
   const especial = producto.precio_especial ?? null;
   const precio = especial != null
@@ -540,12 +558,16 @@ function TarjetaProducto({
   const conGaleria = totalFotos > 1;
   return (
     <article
-      className={`flex h-full flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white ${
-        producto.disponible ? "" : "opacity-60"
-      }`}
+      className={`flex h-full overflow-hidden rounded-2xl border border-slate-200 bg-white ${
+        enLista ? "flex-row" : "flex-col"
+      } ${producto.disponible ? "" : "opacity-60"}`}
     >
-      <div className="relative">
-        <Foto src={producto.imagen_url} alt={producto.nombre} className="aspect-square w-full" />
+      <div className={`relative ${enLista ? "shrink-0" : ""}`}>
+        <Foto
+          src={producto.imagen_url}
+          alt={producto.nombre}
+          className={enLista ? "h-28 w-28" : "aspect-square w-full"}
+        />
         {producto.disponible && (
           <button
             type="button"
@@ -581,7 +603,7 @@ function TarjetaProducto({
           )
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-1 p-3">
+      <div className="flex min-w-0 flex-1 flex-col gap-1 p-3">
         <h2 className="line-clamp-2 text-sm leading-snug font-medium">
           {producto.disponible ? (
             <button type="button" onClick={onVerDetalle} className="text-left">
@@ -619,48 +641,6 @@ function TarjetaProducto({
         </div>
       </div>
     </article>
-  );
-}
-
-/** Hoja inferior genérica (celular) / ventana centrada (escritorio). */
-function Hoja({
-  titulo,
-  onCerrar,
-  children,
-  pie,
-}: {
-  titulo: string;
-  onCerrar: () => void;
-  children: React.ReactNode;
-  pie?: React.ReactNode;
-}) {
-  useEffect(() => {
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onCerrar();
-    };
-    window.addEventListener("keydown", alTeclear);
-    const overflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", alTeclear);
-      document.body.style.overflow = overflow;
-    };
-  }, [onCerrar]);
-
-  return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center sm:items-center" role="dialog" aria-modal="true" aria-label={titulo}>
-      <button type="button" className="absolute inset-0 bg-slate-900/50" aria-label="Cerrar" onClick={onCerrar} />
-      <div className="relative flex max-h-[88dvh] w-full max-w-md flex-col rounded-t-3xl bg-white sm:rounded-3xl">
-        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-          <h2 className="truncate text-base font-semibold">{titulo}</h2>
-          <button type="button" onClick={onCerrar} className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-slate-100" aria-label="Cerrar">
-            <X className="h-5 w-5" aria-hidden="true" />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
-        {pie && <div className="border-t border-slate-100 px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">{pie}</div>}
-      </div>
-    </div>
   );
 }
 
