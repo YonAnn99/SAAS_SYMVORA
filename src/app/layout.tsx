@@ -35,7 +35,14 @@ export const metadata: Metadata = {
   description:
     "Punto de venta, inventario y finanzas para PyMEs mexicanas.",
   icons: {
+    // Pestana del navegador: S blanca con tema oscuro y azul de marca con tema
+    // claro (una blanca seria invisible sobre una pestana blanca). Los genera
+    // `node scripts/generate-pwa-icons.mjs --favicon`.
     icon: [
+      { url: "/icons/favicon-32-blanco.png", sizes: "32x32", type: "image/png", media: "(prefers-color-scheme: dark)" },
+      { url: "/icons/favicon-48-blanco.png", sizes: "48x48", type: "image/png", media: "(prefers-color-scheme: dark)" },
+      { url: "/icons/favicon-32-azul.png", sizes: "32x32", type: "image/png", media: "(prefers-color-scheme: light)" },
+      { url: "/icons/favicon-48-azul.png", sizes: "48x48", type: "image/png", media: "(prefers-color-scheme: light)" },
       { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
       { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
     ],

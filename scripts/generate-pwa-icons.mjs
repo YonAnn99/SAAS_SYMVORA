@@ -29,7 +29,7 @@
  */
 
 import sharp from "sharp";
-import { readdir } from "node:fs/promises";
+import { readdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
 
@@ -119,6 +119,78 @@ async function writeCorreo(size, file) {
     .png({ compressionLevel: 9 })
     .toFile(join(root, "public", file));
   console.log(`  ✓ ${file} (${size}px, esquinas redondeadas)`);
+}
+
+/** Proporcion de la S en los favicon: a 16-48 px el 80 % se ve diminuto. */
+const RATIO_FAVICON = 0.9;
+const AZUL_MARCA = { r: 0x1e, g: 0x3a, b: 0x8a, alpha: 1 };
+
+/**
+ * La S como PNG cuadrado de `size` px, transparente alrededor. Con `color`
+ * se pinta de ese color (mismo alfa del logo) con `dest-in`.
+ */
+async function faviconPng(size, color) {
+  const lado = Math.round(size * RATIO_FAVICON);
+  const logo = await sharp(await sRecortada())
+    .resize(lado, lado, { fit: "contain", background: TRANSPARENT })
+    .png()
+    .toBuffer();
+  const pintado = color
+    ? await sharp({ create: { width: size, height: size, channels: 4, background: color } })
+        .composite([{ input: await sharp(logo).extend({ top: Math.round((size - lado) / 2), bottom: size - lado - Math.round((size - lado) / 2), left: Math.round((size - lado) / 2), right: size - lado - Math.round((size - lado) / 2), background: TRANSPARENT }).png().toBuffer(), blend: "dest-in" }])
+        .png()
+        .toBuffer()
+    : await sharp({ create: { width: size, height: size, channels: 4, background: TRANSPARENT } })
+        .composite([{ input: logo, top: Math.round((size - lado) / 2), left: Math.round((size - lado) / 2) }])
+        .png({ compressionLevel: 9 })
+        .toBuffer();
+  return pintado;
+}
+
+/** Contenedor .ico con PNG embebidos (Windows Vista+, Chrome, rastreadores). */
+function armarIco(imagenes) {
+  const cabecera = Buffer.alloc(6 + 16 * imagenes.length);
+  cabecera.writeUInt16LE(0, 0);
+  cabecera.writeUInt16LE(1, 2);
+  cabecera.writeUInt16LE(imagenes.length, 4);
+  let offset = cabecera.length;
+  imagenes.forEach((img, i) => {
+    const e = 6 + 16 * i;
+    cabecera.writeUInt8(img.size, e);
+    cabecera.writeUInt8(img.size, e + 1);
+    cabecera.writeUInt8(0, e + 2);
+    cabecera.writeUInt8(0, e + 3);
+    cabecera.writeUInt16LE(1, e + 4);
+    cabecera.writeUInt16LE(32, e + 6);
+    cabecera.writeUInt32LE(img.png.length, e + 8);
+    cabecera.writeUInt32LE(offset, e + 12);
+    offset += img.png.length;
+  });
+  return Buffer.concat([cabecera, ...imagenes.map((i) => i.png)]);
+}
+
+/** Pestana del navegador: S blanca (tema oscuro) y azul de marca (tema claro). */
+async function generarFavicons() {
+  console.log("Favicon de la pestana (S sin fondo):");
+  for (const size of [32, 48]) {
+    await sharp(await faviconPng(size, null)).toFile(join(ICONS_DIR, `favicon-${size}-blanco.png`));
+    await sharp(await faviconPng(size, AZUL_MARCA)).toFile(join(ICONS_DIR, `favicon-${size}-azul.png`));
+    console.log(`  ✓ favicon-${size}-blanco.png y favicon-${size}-azul.png`);
+  }
+  const ico = armarIco(
+    await Promise.all(
+      [16, 32, 48].map(async (size) => ({ size, png: await faviconPng(size, null) }))
+    )
+  );
+  await writeFile(join(root, "public", "favicon.ico"), ico);
+  console.log("  ✓ public/favicon.ico (16, 32, 48; blanco)");
+}
+
+// `--favicon`: solo genera los favicon; no toca los demas iconos ni las pantallas.
+if (process.argv.includes("--favicon")) {
+  await generarFavicons();
+  console.log("\nListo (solo favicon).");
+  process.exit(0);
 }
 
 console.log("Iconos desde symvora-app-icon.png:");

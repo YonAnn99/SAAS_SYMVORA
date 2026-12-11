@@ -154,6 +154,9 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     la tarjeta de lealtad, por la variable `--font-montserrat` de `next/font`. Nunca cargar fuentes con `@import` de
     Google Fonts ni agregar otra familia sin acordarlo.
   - Un negocio con tema especial (Armada) cambia solo variables CSS (`[data-tema]` en `globals.css`), no los componentes.
+  - **Ícono de la pestaña** (2026-12-10): la S de Symvora sin fondo, blanca con tema oscuro y azul `#1E3A8A` con tema claro
+    (`public/icons/favicon-*.png`, enlazados en `layout.tsx`; generados con `node scripts/generate-pwa-icons.mjs --favicon`).
+    No volver a poner `src/app/favicon.ico`: Next lo inyecta y tapa los demás.
   - Antes de dar por hecho un cambio visual, revísalo en **claro y en oscuro**, en escritorio y en celular.
 - **Otras reglas:**
   - Sin Server Actions: las mutaciones van por el cliente de Supabase o por rutas API.
