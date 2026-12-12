@@ -15,6 +15,8 @@ import { localeIntl } from "@/lib/idioma";
 import { formatearCantidad } from "@/lib/unidades";
 import { urlCatalogo } from "@/features/catalogo/slug";
 import { costoEnvioDeBase } from "@/features/catalogo/envio";
+import { SelectorTipoTarjeta } from "@/features/pos/components/pagos-divididos-panel";
+import type { TipoTarjeta } from "@/features/pos/pagos-divididos";
 import { guardarEdicion } from "../edicion-pos";
 import {
   aceptarPedido,
@@ -75,6 +77,8 @@ export function DetallePedido({
   const [avisoEstado, setAvisoEstado] = useState<string | null>(null);
   const [trabajando, setTrabajando] = useState(false);
   const [metodo, setMetodo] = useState<Metodo>("EFECTIVO");
+  // Débito o crédito: obligatorio con «Tarjeta» (igual que en el POS).
+  const [tarjetaTipo, setTarjetaTipo] = useState<TipoTarjeta | null>(null);
   const [diferencia, setDiferencia] = useState<{ pedido: number; venta: number } | null>(null);
   const [motivo, setMotivo] = useState("");
   const [mensajeCliente, setMensajeCliente] = useState(pedido.mensaje_cliente ?? "");
@@ -134,7 +138,7 @@ export function DetallePedido({
   const pagar = async (aceptaDiferencia: boolean) => {
     setTrabajando(true);
     try {
-      await registrarPagoPedido(pedido.id, metodo, aceptaDiferencia);
+      await registrarPagoPedido(pedido.id, metodo, aceptaDiferencia, metodo === "TARJETA" ? tarjetaTipo : null);
       toast.success(t("v2.toast.paid"));
       setDiferencia(null);
       setVista("detalle");
@@ -314,6 +318,7 @@ export function DetallePedido({
                   {t(`confirm.methods.${m}`)}
                 </label>
               ))}
+              {metodo === "TARJETA" && <SelectorTipoTarjeta tipo={tarjetaTipo} onTipo={setTarjetaTipo} />}
               <p className="text-xs text-muted-foreground">{t("confirm.cashNote")}</p>
               {pedido.entrega === "domicilio" && <p className="text-xs text-muted-foreground">{t("confirm.deliveryNote")}</p>}
               {diferencia && (
@@ -385,7 +390,11 @@ export function DetallePedido({
                 <Button variant="outline" className="flex-1" disabled={trabajando} onClick={() => { setDiferencia(null); setVista("detalle"); }}>
                   {t("actions.back")}
                 </Button>
-                <Button className="flex-1" disabled={trabajando} onClick={() => void pagar(Boolean(diferencia))}>
+                <Button
+                  className="flex-1"
+                  disabled={trabajando || (metodo === "TARJETA" && tarjetaTipo === null)}
+                  onClick={() => void pagar(Boolean(diferencia))}
+                >
                   {trabajando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
                   {diferencia ? t("confirm.acceptDiff") : t("v2.markPaid")}
                 </Button>

@@ -128,13 +128,24 @@ export async function moverPedidoEstado(id: string, estadoId: string): Promise<v
 export async function registrarPagoPedido(
   id: string,
   metodoPago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA",
-  aceptaDiferencia = false
+  aceptaDiferencia = false,
+  tarjetaTipo: "DEBITO" | "CREDITO" | null = null
 ): Promise<void> {
-  const { error } = await createSupabaseBrowserClient().rpc("registrar_pago_pedido", {
-    p_id: id,
-    p_metodo_pago: metodoPago,
-    p_acepta_diferencia: aceptaDiferencia,
-  });
+  const supabase = createSupabaseBrowserClient();
+  // Con tarjeta se manda el tipo (migración 174). Sin tipo se usa la función de
+  // siempre, para que nada cambie si la migración aún no está aplicada.
+  const { error } = tarjetaTipo
+    ? await supabase.rpc("registrar_pago_pedido_tarjeta", {
+        p_id: id,
+        p_metodo_pago: metodoPago,
+        p_acepta_diferencia: aceptaDiferencia,
+        p_tarjeta_tipo: tarjetaTipo,
+      })
+    : await supabase.rpc("registrar_pago_pedido", {
+        p_id: id,
+        p_metodo_pago: metodoPago,
+        p_acepta_diferencia: aceptaDiferencia,
+      });
   if (error) throw error;
 }
 

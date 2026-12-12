@@ -33,7 +33,9 @@ import { localeIntl } from "@/lib/idioma";
 /** Metodo de pago de la venta → clave de `pos.paymentMethods`. */
 const METODO_A_CLAVE: Record<string, string> = {
   EFECTIVO: "CASH",
-  TARJETA: "CARD",
+  // «Tarjeta» sin débito/crédito: ventas de antes del 8-dic-2026 (el POS ya exige el tipo).
+  TARJETA: "CARD_UNSPECIFIED",
+  TARJETA_TERMINAL: "TERMINAL",
   TRANSFERENCIA: "TRANSFER",
   CREDITO: "CREDIT",
   TARJETA_DEBITO: "CARD_DEBIT",

@@ -1,5 +1,5 @@
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server.server";
-import { getOrder } from "./orders";
+import { getOrder, type MpOrder } from "./orders";
 import { getMercadoPagoPointConfig, readMercadoPagoSecrets } from "./secrets";
 import { estadoTerminal, type EstadoTerminal } from "./webhook";
 
@@ -11,6 +11,28 @@ const ESTADOS_EN_CURSO = new Set(["CREADA", "ESPERANDO_PAGO"]);
 export interface ResultadoConciliacion {
   estado: string;
   venta_id: string | null;
+}
+
+/**
+ * Guarda el método de pago que informó Mercado Pago (fase A: solo se captura).
+ * Nunca tumba el cobro: el pago ya está confirmado y el dato es accesorio.
+ */
+export async function guardarMetodoTerminal(
+  supabase: ClienteServicio,
+  mpOrderId: string,
+  order: MpOrder
+): Promise<void> {
+  const metodo = order.transactions?.payments?.[0]?.payment_method ?? null;
+  if (!metodo) return;
+  try {
+    const { error } = await supabase.rpc("registrar_metodo_terminal", {
+      p_mp_order_id: mpOrderId,
+      p_payment_method: metodo,
+    });
+    if (error) console.warn("No se guardó el método de la terminal:", error.message);
+  } catch (error) {
+    console.warn("No se guardó el método de la terminal:", error);
+  }
 }
 
 /**
@@ -68,12 +90,13 @@ export async function conciliarPagoTerminal(
   if (pago.venta_id || !ESTADOS_EN_CURSO.has(pago.estado)) return enBase;
 
   let estado: EstadoTerminal | null = null;
+  let orden: MpOrder | null = null;
   try {
     const config = await getMercadoPagoPointConfig(tenantId);
     const secrets = await readMercadoPagoSecrets(tenantId, config);
     if (!secrets.accessToken) return enBase;
-    const order = await getOrder(secrets.accessToken, mpOrderId);
-    estado = estadoTerminal(order.status);
+    orden = await getOrder(secrets.accessToken, mpOrderId);
+    estado = estadoTerminal(orden.status);
   } catch (error) {
     // Un fallo transitorio de Mercado Pago no cambia nada: el POS vuelve a
     // preguntar en la siguiente vuelta.
@@ -84,6 +107,7 @@ export async function conciliarPagoTerminal(
   if (!estado) return enBase;
 
   const { venta_id } = await aplicarEstadoTerminal(supabase, mpOrderId, estado);
+  if (orden && (venta_id || estado === "PAGADA")) await guardarMetodoTerminal(supabase, mpOrderId, orden);
   // Con venta, esta pagada aunque llegue otro estado: la funcion devuelve la
   // venta que ya existia (el webhook gano la carrera) sin tocar el pago.
   return { estado: venta_id ? "PAGADA" : estado, venta_id };

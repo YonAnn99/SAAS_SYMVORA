@@ -15,6 +15,8 @@ export interface MpOrderPayment {
   amount?: string;
   status?: string;
   status_detail?: string;
+  /** Cómo pagó el cliente en la terminal (crédito, débito…). Solo se captura: fase A. */
+  payment_method?: { id?: string; type?: string; installments?: number };
 }
 
 export interface MpOrder {

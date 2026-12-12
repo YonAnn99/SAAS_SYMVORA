@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createSupabaseServiceRoleClient } from "@/lib/supabase/server.server";
 import { getOrder } from "@/features/payments/services/mercadopago/orders";
-import { aplicarEstadoTerminal } from "@/features/payments/services/mercadopago/conciliar";
+import { aplicarEstadoTerminal, guardarMetodoTerminal } from "@/features/payments/services/mercadopago/conciliar";
 import {
   getMercadoPagoPointConfig,
   readMercadoPagoSecrets,
@@ -80,10 +80,11 @@ export async function POST(request: NextRequest) {
     // Estado autoritativo de la orden: se consulta a Mercado Pago
     let paid = false;
     let status = "unknown";
+    let orden: Awaited<ReturnType<typeof getOrder>> | null = null;
     if (secrets.accessToken) {
       try {
-        const order = await getOrder(secrets.accessToken, dataId);
-        status = order.status ?? "unknown";
+        orden = await getOrder(secrets.accessToken, dataId);
+        status = orden.status ?? "unknown";
         paid = status === "processed";
       } catch (error) {
         console.error("Error consultando orden Mercado Pago:", error);
@@ -108,6 +109,7 @@ export async function POST(request: NextRequest) {
 
     try {
       await aplicarEstadoTerminal(supabase, dataId, estado);
+      if (orden && estado === "PAGADA") await guardarMetodoTerminal(supabase, dataId, orden);
     } catch (rpcError) {
       console.error("Error confirmando pago de terminal:", rpcError);
       return NextResponse.json(

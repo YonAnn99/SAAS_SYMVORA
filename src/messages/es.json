@@ -1153,6 +1153,7 @@
       "CREDIT": "Crédito / Fiado",
       "CARD_DEBIT": "Tarjeta débito",
       "CARD_CREDIT": "Tarjeta crédito",
+      "CARD_UNSPECIFIED": "Tarjeta sin especificar",
       "TERMINAL": "Tarjeta (terminal)"
     },
     "amountReceived": "Monto recibido",

@@ -1153,6 +1153,7 @@
       "CREDIT": "Credit",
       "CARD_DEBIT": "Debit card",
       "CARD_CREDIT": "Credit card",
+      "CARD_UNSPECIFIED": "Card (unspecified)",
       "TERMINAL": "Card (terminal)"
     },
     "amountReceived": "Amount received",
