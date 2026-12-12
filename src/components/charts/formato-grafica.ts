@@ -25,3 +25,15 @@ export function porcentaje(valor: number, total: number): number {
   if (!(total > 0)) return 0;
   return Math.round((valor / total) * 100);
 }
+
+/**
+ * Suma de lo que se ve en una dona: los segmentos ocultos desde la leyenda no
+ * cuentan, y el % de cada fila se calcula sobre esta suma.
+ */
+export function sumaVisible(
+  datos: readonly { name: string; value: number }[],
+  ocultos: ReadonlySet<string>
+): number {
+  const total = datos.reduce((suma, d) => (ocultos.has(d.name) ? suma : suma + d.value), 0);
+  return Math.round(total * 100) / 100;
+}

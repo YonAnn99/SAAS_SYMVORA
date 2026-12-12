@@ -8,6 +8,7 @@ import { DIAS_PRUEBA } from "@/lib/trial";
 import { PRECIO_PROMO_MXN, precioListaMXN } from "@/features/payments/promocion";
 import type { AvisoCobro } from "@/lib/avisos-cobro";
 import { formatearCantidad } from "@/lib/unidades";
+import { totalNoEfectivo, type TotalesMetodo } from "@/features/cash-register/totales-metodo";
 import { precioNivelMXN, precioPromoNivelMXN } from "@/lib/niveles";
 
 const resendApiKey = process.env.RESEND_API_KEY;
@@ -1399,6 +1400,8 @@ export async function sendAutoCloseToUserEmail(params: {
   totalEntradas: number;
   totalSalidas: number;
   saldoEsperado: number;
+  /** Cobrado por otros métodos (tarjeta, transferencia, fiado). Sin él, o en cero, no se muestra. */
+  totalesMetodo?: TotalesMetodo | null;
   /** Moneda del negocio (`tenants.moneda`). Sin ella, pesos. */
   moneda?: Moneda;
 }): Promise<{ ok: boolean; error?: string }> {
@@ -1430,6 +1433,7 @@ export async function sendAutoCloseToUserEmail(params: {
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Salidas: <strong style="color:#dc2626;">-${formatMXN(params.totalSalidas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.ink};font-weight:700;padding:8px 0 4px;border-top:1px solid ${BRAND.border};">Saldo esperado: <strong>${formatMXN(params.saldoEsperado)}</strong></td></tr>
       </table>
+      ${bloqueOtrosMetodos(params.totalesMetodo, params.totalVentas, formatMXN)}
       <p style="font-size:13px;color:${BRAND.muted};margin:8px 0 0;">El sistema cerró la caja con saldo real = saldo esperado (diferencia $0.00). Si necesitas ajustar, contacta a tu administrador.</p>
     `,
     ctaLabel: "Ver mis cajas",
@@ -1470,6 +1474,8 @@ export async function sendAutoCloseToSuperAdminEmail(params: {
   totalEntradas: number;
   totalSalidas: number;
   saldoEsperado: number;
+  /** Cobrado por otros métodos (tarjeta, transferencia, fiado). Sin él, o en cero, no se muestra. */
+  totalesMetodo?: TotalesMetodo | null;
   /** Moneda del negocio (`tenants.moneda`). Sin ella, pesos. */
   moneda?: Moneda;
 }): Promise<{ ok: boolean; error?: string }> {
@@ -1503,6 +1509,7 @@ export async function sendAutoCloseToSuperAdminEmail(params: {
         <tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;">Salidas: <strong style="color:#dc2626;">-${formatMXN(params.totalSalidas)}</strong></td></tr>
         <tr><td style="font-size:14px;color:${BRAND.ink};font-weight:700;padding:8px 0 4px;border-top:1px solid ${BRAND.border};">Saldo esperado: <strong>${formatMXN(params.saldoEsperado)}</strong></td></tr>
       </table>
+      ${bloqueOtrosMetodos(params.totalesMetodo, params.totalVentas, formatMXN)}
       <p style="font-size:13px;color:${BRAND.muted};margin:8px 0 0;">El sistema cerró la caja con saldo real = saldo esperado (diferencia $0.00). Si el usuario necesita ajustar, puede hacerlo desde Finanzas.</p>
     `,
     ctaLabel: "Ver cajas del negocio",
@@ -1554,8 +1561,43 @@ export interface DatosCierreCaja {
   saldoReal: number;
   diferencia: number;
   notasCierre: string | null;
+  /** Cobrado por otros métodos (tarjeta, transferencia, fiado). Sin él, o en cero, no se muestra. */
+  totalesMetodo?: TotalesMetodo | null;
   /** Moneda del negocio (`tenants.moneda`). Sin ella, pesos. */
   moneda?: Moneda;
+}
+
+/**
+ * Lo cobrado por otros métodos, debajo del saldo (no entra al cajón: no suma al saldo esperado).
+ * Mismas etiquetas que la pantalla de Finanzas. Vacío si no hay nada que mostrar, así un cierre
+ * viejo o solo en efectivo sale igual que antes.
+ */
+function bloqueOtrosMetodos(
+  totales: TotalesMetodo | null | undefined,
+  efectivo: number,
+  mxn: (n: number) => string
+): string {
+  if (!totales) return "";
+  const todas: Array<[string, number]> = [
+    ["Tarjeta débito", totales.tarjetaDebito],
+    ["Tarjeta crédito", totales.tarjetaCredito],
+    ["Tarjeta (terminal / otras)", totales.tarjetaOtra],
+    ["Transferencia", totales.transferencia],
+    ["A crédito / fiado", totales.credito],
+  ];
+  const filas = todas.filter(([, monto]) => monto > 0);
+  if (filas.length === 0) return "";
+  const otros = totalNoEfectivo(totales);
+  const celda = (texto: string, estilo = "") =>
+    `<tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;${estilo}">${texto}</td></tr>`;
+  return `
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:8px 0 0;">
+        <tr><td style="font-size:14px;color:${BRAND.ink};font-weight:700;padding:8px 0 4px;border-top:1px solid ${BRAND.border};">Cobrado por otros medios</td></tr>
+        ${filas.map(([etiqueta, monto]) => celda(`${etiqueta}: <strong>${mxn(monto)}</strong>`)).join("")}
+        ${celda(`Total otros medios: <strong>${mxn(otros)}</strong>`, `font-weight:700;border-top:1px solid ${BRAND.border};padding-top:6px;`)}
+        ${celda(`Total vendido (todos los medios): <strong>${mxn(efectivo + otros)}</strong>`)}
+        ${celda("No entra al cajón: no suma al saldo esperado.", `font-size:12px;color:${BRAND.muted};`)}
+      </table>`;
 }
 
 /**
@@ -1601,6 +1643,7 @@ export function construirCorreoCierreCaja(d: DatosCierreCaja): { subject: string
         ${fila("Saldo real (contado)", mxn(d.saldoReal))}
         <tr><td style="font-size:14px;padding:8px 0 4px;color:${cuadre.color};font-weight:700;">Diferencia: ${mxn(d.diferencia)} &middot; ${cuadre.texto}</td></tr>
       </table>
+      ${bloqueOtrosMetodos(d.totalesMetodo, d.totalVentas, mxn)}
       ${
         d.notasCierre
           ? `<p style="font-size:13px;color:${BRAND.body};margin:8px 0 0;"><strong>Notas:</strong> ${esc(d.notasCierre)}</p>`

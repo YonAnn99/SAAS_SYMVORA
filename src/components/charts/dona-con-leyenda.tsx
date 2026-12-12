@@ -8,14 +8,20 @@ import type { Chart, ChartData, ChartOptions } from "chart.js";
 import { useTemaGrafica } from "./use-tema-grafica";
 import { useMonedaDelNegocio } from "@/contexts/tenant-context";
 import { opcionesBase, tooltipBase } from "./opciones";
-import { montoCompleto, porcentaje } from "./formato-grafica";
+import { montoCompleto, porcentaje, sumaVisible } from "./formato-grafica";
 import { TarjetaGrafica } from "./tarjeta-grafica";
+import { Button } from "@/components/ui/button";
 
 export interface DonaConLeyendaProps {
   data: { name: string; value: number }[];
   title: string;
   /** La leyenda muestra el monto ademas del porcentaje. */
   mostrarMonto?: boolean;
+  /**
+   * Deja elegir entre ver porcentajes o montos (selector «%» / «$») y agrega el
+   * total de lo visible. Por defecto, solo porcentajes.
+   */
+  alternarMonto?: boolean;
   /** Sin tarjeta propia (va dentro de otra). */
   simple?: boolean;
 }
@@ -29,6 +35,7 @@ export function DonaConLeyenda({
   data,
   title,
   mostrarMonto = false,
+  alternarMonto = false,
   simple = false,
 }: DonaConLeyendaProps) {
   const t = useTranslations("charts");
@@ -38,9 +45,12 @@ export function DonaConLeyenda({
   // Ocultos por nombre: si cambia el periodo y el orden de los datos, lo
   // oculto sigue siendo el mismo elemento.
   const [ocultos, setOcultos] = useState<Set<string>>(new Set());
+  // Con el selector, la leyenda muestra montos en vez de porcentajes.
+  const [veMontos, setVeMontos] = useState(false);
+  const mostrarMontoEfectivo = mostrarMonto || (alternarMonto && veMontos);
 
   const colores = data.map((_, i) => tema.serie[i % tema.serie.length]);
-  const totalVisible = data.reduce((suma, d) => (ocultos.has(d.name) ? suma : suma + d.value), 0);
+  const totalVisible = sumaVisible(data, ocultos);
 
   // Chart.js guarda lo oculto por INDICE; aqui manda el estado por nombre. Se
   // sincroniza tras cada cambio de datos u ocultos para que no se desfasen.
@@ -109,46 +119,76 @@ export function DonaConLeyenda({
         <div className={`relative shrink-0 ${tamano}`}>
           <Doughnut ref={graficaRef} data={datos} options={opciones} />
         </div>
-        <ul className="flex w-full min-w-0 flex-col gap-1">
-          {data.map((entry, index) => {
-            const oculto = ocultos.has(entry.name);
-            return (
-              <li key={entry.name}>
-                <button
-                  type="button"
-                  onClick={() => alternar(entry.name)}
-                  aria-pressed={!oculto}
-                  title={oculto ? t("showInChart") : t("hideFromChart")}
-                  className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted"
-                >
-                  <span
-                    className="h-3 w-3 shrink-0 rounded-full transition-opacity"
-                    style={{ backgroundColor: colores[index], opacity: oculto ? 0.3 : 1 }}
-                  />
-                  <span
-                    className={`min-w-0 truncate text-muted-foreground ${oculto ? "line-through opacity-60" : ""}`}
+        <div className="flex w-full min-w-0 flex-col gap-1">
+        {alternarMonto && (
+          <div role="group" aria-label={t("viewAs")} className="flex justify-end gap-1">
+            {(
+              [
+                [false, "%"],
+                [true, "$"],
+              ] as const
+            ).map(([montos, etiqueta]) => (
+              <Button
+                key={etiqueta}
+                type="button"
+                size="xs"
+                variant={veMontos === montos ? "default" : "outline"}
+                aria-pressed={veMontos === montos}
+                onClick={() => setVeMontos(montos)}
+                className="min-w-8 font-mono"
+              >
+                {etiqueta}
+              </Button>
+            ))}
+          </div>
+        )}
+          <ul className="flex w-full min-w-0 flex-col gap-1">
+            {data.map((entry, index) => {
+              const oculto = ocultos.has(entry.name);
+              return (
+                <li key={entry.name}>
+                  <button
+                    type="button"
+                    onClick={() => alternar(entry.name)}
+                    aria-pressed={!oculto}
+                    title={oculto ? t("showInChart") : t("hideFromChart")}
+                    className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm transition-colors hover:bg-muted"
                   >
-                    {entry.name}
-                  </span>
-                  <span className="ml-auto shrink-0 text-right font-medium tabular-nums">
-                    {oculto ? (
-                      "—"
-                    ) : mostrarMonto ? (
-                      <>
-                        <span className="font-mono text-xs">{montoCompleto(entry.value, moneda)}</span>
-                        <span className="ml-1.5 text-xs text-muted-foreground">
-                          {porcentaje(entry.value, totalVisible)}%
-                        </span>
-                      </>
-                    ) : (
-                      `${porcentaje(entry.value, totalVisible)}%`
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full transition-opacity"
+                      style={{ backgroundColor: colores[index], opacity: oculto ? 0.3 : 1 }}
+                    />
+                    <span
+                      className={`min-w-0 truncate text-muted-foreground ${oculto ? "line-through opacity-60" : ""}`}
+                    >
+                      {entry.name}
+                    </span>
+                    <span className="ml-auto shrink-0 text-right font-medium tabular-nums">
+                      {oculto ? (
+                        "—"
+                      ) : mostrarMontoEfectivo ? (
+                        <>
+                          <span className="font-mono text-xs">{montoCompleto(entry.value, moneda)}</span>
+                          <span className="ml-1.5 text-xs text-muted-foreground">
+                            {porcentaje(entry.value, totalVisible)}%
+                          </span>
+                        </>
+                      ) : (
+                        `${porcentaje(entry.value, totalVisible)}%`
+                      )}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        {alternarMonto && veMontos && (
+          <div className="flex justify-between border-t pt-1 text-sm font-medium">
+            <span>{t("total")}</span>
+            <span className="font-mono tabular-nums">{montoCompleto(totalVisible, moneda)}</span>
+          </div>
+        )}
+        </div>
       </div>
     </TarjetaGrafica>
   );

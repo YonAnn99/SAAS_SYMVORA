@@ -15,8 +15,6 @@ import {
   ShoppingCart,
   Loader2,
   ArrowRight,
-  PartyPopper,
-  X,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -64,9 +62,6 @@ export function MisionPrimerosPasos({
   const [nombreRapido, setNombreRapido] = useState("");
   const [precioRapido, setPrecioRapido] = useState("");
   const [guardandoRapido, setGuardandoRapido] = useState(false);
-
-  // Ocultar si ya se terminó y el usuario lo cierra
-  const [dismissed, setDismissed] = useState(false);
 
   const fetchProductosCount = useCallback(async () => {
     if (!tenantId) return;
@@ -157,8 +152,8 @@ export function MisionPrimerosPasos({
     (paso1Completo ? 1 : 0) + (paso2Completo ? 1 : 0) + (paso3Completo ? 1 : 0);
   const progresoPct = Math.round((pasosCompletados / 3) * 100);
 
-  // Si ya tiene ventas y decidió ocultarlo
-  if (dismissed) return null;
+  // Al completar los 3 pasos la guía desaparece del dashboard.
+  if (pasosCompletados === 3) return null;
 
   return (
     <>
@@ -168,27 +163,19 @@ export function MisionPrimerosPasos({
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div className="flex items-center gap-2.5">
               <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                {pasosCompletados === 3 ? (
-                  <PartyPopper className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
-                ) : (
-                  <Rocket className="h-5 w-5" />
-                )}
+                <Rocket className="h-5 w-5" />
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-sm font-semibold text-foreground">
-                    {pasosCompletados === 3
-                      ? "¡Misión cumplida! Tu negocio está listo"
-                      : "Misión: Empieza a vender en 3 minutos"}
+                    Misión: Empieza a vender en 3 minutos
                   </h3>
                   <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                     {pasosCompletados}/3 completados
                   </span>
                 </div>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  {pasosCompletados === 3
-                    ? "Ya registraste productos, abriste caja y cobraste tu primera venta."
-                    : "Completa estos 3 pasos clave para activar tu punto de venta."}
+                  Completa estos 3 pasos clave para activar tu punto de venta.
                 </p>
               </div>
             </div>
@@ -197,29 +184,13 @@ export function MisionPrimerosPasos({
             <div className="flex items-center gap-3 self-end sm:self-center">
               <div className="w-28 sm:w-36 h-2 bg-muted rounded-full overflow-hidden">
                 <div
-                  className={`h-full transition-all duration-500 rounded-full ${
-                    pasosCompletados === 3
-                      ? "bg-emerald-500"
-                      : "bg-primary"
-                  }`}
+                  className="h-full transition-all duration-500 rounded-full bg-primary"
                   style={{ width: `${progresoPct}%` }}
                 />
               </div>
               <span className="text-xs font-semibold text-muted-foreground w-9 text-right">
                 {progresoPct}%
               </span>
-              {pasosCompletados === 3 && (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-7 w-7 text-muted-foreground hover:text-foreground"
-                  onClick={() => setDismissed(true)}
-                  title="Cerrar guía"
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              )}
             </div>
           </div>
         </div>

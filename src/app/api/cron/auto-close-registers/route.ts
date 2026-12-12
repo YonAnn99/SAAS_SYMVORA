@@ -189,6 +189,7 @@ export async function GET(request: Request) {
             totalEntradas: reg.totalEntradas,
             totalSalidas: reg.totalSalidas,
             saldoEsperado: reg.saldoEsperado,
+            totalesMetodo: reg.totalesMetodo,
             moneda: superAdmin?.moneda,
           })
         );
@@ -209,6 +210,7 @@ export async function GET(request: Request) {
             totalEntradas: reg.totalEntradas,
             totalSalidas: reg.totalSalidas,
             saldoEsperado: reg.saldoEsperado,
+            totalesMetodo: reg.totalesMetodo,
             moneda: superAdmin?.moneda,
           })
         );

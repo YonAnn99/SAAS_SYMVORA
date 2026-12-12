@@ -5,6 +5,7 @@ import { sendCierreCajaToSuperAdminEmail } from "@/lib/email";
 import { avisarCorteDeCaja } from "@/lib/avisos-celular";
 import { formatMoneda, monedaDe } from "@/lib/money";
 import { debeAvisarCierreManual } from "@/features/cash-register/avisos-cierre";
+import { totalesDesdeRpc } from "@/features/cash-register/totales-metodo";
 import { fetchSucursalParaAviso } from "@/features/cash-register/services/cash-register-server-service";
 
 export const maxDuration = 30;
@@ -126,6 +127,8 @@ export async function POST(request: Request) {
     saldoReal: Number(caja.saldo_real),
     diferencia: Number(caja.diferencia),
     notasCierre: caja.notas_cierre,
+    // Cajas de antes de la migración 163 no lo traen: el correo sale como antes.
+    totalesMetodo: caja.totales_metodo ? totalesDesdeRpc(caja.totales_metodo) : null,
     moneda,
   });
 

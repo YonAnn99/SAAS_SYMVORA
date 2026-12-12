@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useRouter } from "@/i18n/navigation";
 import { toast } from "sonner";
@@ -13,6 +13,8 @@ import { CloseRegisterDialog } from "@/features/cash-register/components/close-r
 import { MovementDialog } from "@/features/cash-register/components/movement-dialog";
 import { MovementsTable } from "@/features/cash-register/components/movements-table";
 import { OpenRegisterDialog } from "@/features/cash-register/components/open-register-dialog";
+import { CortesTab } from "@/features/cash-register/components/cortes-tab";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { RegisterSummaryCards } from "@/features/cash-register/components/register-summary-cards";
 import { OpenSinceTooltip } from "@/features/cash-register/components/open-since-tooltip";
 import { useTutorialContext } from "@/components/tutorial/tutorial-provider";
@@ -37,6 +39,8 @@ export default function FinancesPage() {
     ? sucursales.find((s) => s.id === cash.activeRegister?.sucursal_id)?.nombre
     : undefined;
   const autoOpenedRef = useRef(false);
+  // «Cortes» (todos los cierres por cajero) es solo del dueño; el resto ve «Mi caja».
+  const [pestana, setPestana] = useState<"mi-caja" | "cortes">("mi-caja");
 
   const { isActive: tutorialActivo, minimized: tutorialMinimizado } = useTutorialContext();
 
@@ -86,8 +90,27 @@ export default function FinancesPage() {
     );
   }
 
+  const barraPestanas = esDueno ? (
+    <Tabs value={pestana} onValueChange={(v) => setPestana(v as "mi-caja" | "cortes")}>
+      <TabsList>
+        <TabsTrigger value="mi-caja">{t("finances.cuts.miCaja")}</TabsTrigger>
+        <TabsTrigger value="cortes">{t("finances.cuts.tab")}</TabsTrigger>
+      </TabsList>
+    </Tabs>
+  ) : null;
+
+  if (esDueno && pestana === "cortes" && tenantId) {
+    return (
+      <div className="space-y-6 md:space-y-8">
+        {barraPestanas}
+        <CortesTab tenantId={tenantId} />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6 md:space-y-8">
+      {barraPestanas}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 animate-fade-in-up stagger-1">
         <OpenSinceTooltip fechaApertura={cash.activeRegister?.fecha_apertura}>
           <EncabezadoModulo

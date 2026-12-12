@@ -144,3 +144,60 @@ describe("correo del corte al dueño", () => {
     expect(html).toContain("&lt;a href=");
   });
 });
+
+describe("correo del corte: cobrado por otros métodos", () => {
+  const base: DatosCierreCaja = {
+    businessName: "Abarrotes Prueba",
+    sucursalNombre: null,
+    userName: "Ana López",
+    userRole: "CAJERO",
+    userEmail: "ana@ejemplo.com",
+    fechaApertura: "2026-12-11T10:00:00Z",
+    fechaCierre: "2026-12-11T23:01:00Z",
+    fondoInicial: 1000,
+    totalVentas: 4941,
+    totalEntradas: 0,
+    totalSalidas: 0,
+    saldoEsperado: 5941,
+    saldoReal: 5941,
+    diferencia: 0,
+    notasCierre: null,
+  };
+  const totales = {
+    efectivo: 4941,
+    tarjetaDebito: 0,
+    tarjetaCredito: 0,
+    tarjetaOtra: 2625,
+    transferencia: 1495,
+    credito: 0,
+  };
+
+  it("muestra tarjeta y transferencia, el total de otros medios y el total vendido", () => {
+    const { html } = construirCorreoCierreCaja({ ...base, totalesMetodo: totales });
+    expect(html).toContain("Cobrado por otros medios");
+    expect(html).toContain("Tarjeta (terminal / otras)");
+    expect(html).toContain("Transferencia");
+    expect(html).toContain("Total otros medios");
+    expect(html).toContain("Total vendido (todos los medios)");
+    expect(html).not.toContain("Tarjeta débito");
+    expect(html).not.toContain("A crédito / fiado");
+  });
+
+  it("el saldo esperado sigue siendo solo efectivo: los otros métodos no suman", () => {
+    const { html } = construirCorreoCierreCaja({ ...base, totalesMetodo: totales });
+    // Saldo esperado = fondo + efectivo (5,941), no 9,061: lo otro es informativo.
+    expect(html).toContain("Saldo esperado");
+    expect(html).toContain("$5,941.00");
+    expect(html).toContain("Total vendido (todos los medios): <strong>$9,061.00</strong>");
+  });
+
+  it("sin desglose, o con todo en cero, el correo no cambia", () => {
+    const sin = construirCorreoCierreCaja(base).html;
+    const ceros = construirCorreoCierreCaja({
+      ...base,
+      totalesMetodo: { ...totales, tarjetaOtra: 0, transferencia: 0 },
+    }).html;
+    expect(sin).not.toContain("Cobrado por otros medios");
+    expect(ceros).not.toContain("Cobrado por otros medios");
+  });
+});

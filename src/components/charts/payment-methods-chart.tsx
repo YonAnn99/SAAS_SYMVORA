@@ -7,8 +7,9 @@ interface PaymentMethodsChartProps {
   title: string;
 }
 
+/** Ventas por método de pago: porcentajes, y el selector «%» / «$» para ver montos. */
 export function PaymentMethodsChart({ data, title }: PaymentMethodsChartProps) {
-  return <DonaConLeyenda data={data} title={title} />;
+  return <DonaConLeyenda data={data} title={title} alternarMonto />;
 }
 
 /** Ventas por categoria del periodo (Reportes), con monto y porcentaje. */
