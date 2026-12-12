@@ -9,7 +9,8 @@ import { SelectSimple } from "@/components/ui/select-simple";
 import { useMoneda } from "@/hooks/use-moneda";
 import { localeIntl } from "@/lib/idioma";
 import { useSucursal } from "@/contexts/sucursal-context";
-import { rangoDePeriodo, type Periodo } from "@/lib/periodo";
+import { formatShortDate, rangoDePeriodo, type Periodo } from "@/lib/periodo";
+import { CalendarioDia } from "@/components/calendario-dia";
 import { totalNoEfectivo, type TotalesMetodo } from "../totales-metodo";
 import {
   cuadreDe,
@@ -33,11 +34,15 @@ const SIN_FILTRO = "__todos__";
  */
 export function CortesTab({ tenantId }: { tenantId: string }) {
   const t = useTranslations("finances.cuts");
+  // Nombres de dias y mes del calendario: los mismos de Reportes.
+  const tr = useTranslations("reports");
   const locale = useLocale();
   const { formatear } = useMoneda();
   const { activas, hayVarias } = useSucursal();
 
   const [periodo, setPeriodo] = useState<Periodo>("mes");
+  // Dia elegido en el calendario (solo con periodo «dia»).
+  const [dia, setDia] = useState<Date | null>(null);
   const [usuarioId, setUsuarioId] = useState<string | null>(null);
   const [sucursalId, setSucursalId] = useState<string | null>(null);
   const [cajeros, setCajeros] = useState<CajeroCortes[]>([]);
@@ -64,7 +69,7 @@ export function CortesTab({ tenantId }: { tenantId: string }) {
 
   const cargar = useCallback(async () => {
     const id = ++peticion.current;
-    const rango = rangoDePeriodo(periodo, new Date());
+    const rango = rangoDePeriodo(periodo, dia ?? new Date());
     if (!rango) return;
     setCargando(true);
     try {
@@ -84,7 +89,7 @@ export function CortesTab({ tenantId }: { tenantId: string }) {
     } finally {
       if (id === peticion.current) setCargando(false);
     }
-  }, [tenantId, periodo, usuarioId, sucursalId, cajeros, t]);
+  }, [tenantId, periodo, dia, usuarioId, sucursalId, cajeros, t]);
 
   useEffect(() => {
     const t0 = window.setTimeout(() => void cargar(), 0);
@@ -124,7 +129,11 @@ export function CortesTab({ tenantId }: { tenantId: string }) {
     { value: SIN_FILTRO, label: t("todas") },
     ...activas.map((s) => ({ value: s.id, label: s.nombre })),
   ];
-  const opcionesPeriodo = PERIODOS.map((p) => ({ value: p, label: t(`periodos.${p}`) }));
+  // Con un dia elegido, la opcion «dia» muestra esa fecha (como en Reportes).
+  const opcionesPeriodo = PERIODOS.map((p) => ({
+    value: p,
+    label: p === "dia" && dia ? formatShortDate(dia, localeIntl(locale)) : t(`periodos.${p}`),
+  }));
 
   const metodos: Array<[string, number]> = (
     [
@@ -160,9 +169,25 @@ export function CortesTab({ tenantId }: { tenantId: string }) {
           <p className="text-xs font-medium text-muted-foreground">{t("periodo")}</p>
           <SelectSimple
             value={periodo}
-            onChange={(v) => v && setPeriodo(v as Periodo)}
+            onChange={(v) => {
+              if (!v) return;
+              setPeriodo(v as Periodo);
+              if (v !== "dia") setDia(null);
+            }}
             opciones={opcionesPeriodo}
             ariaLabel={t("periodo")}
+          />
+        </div>
+        <div className="pb-0.5">
+          <CalendarioDia
+            fechaElegida={dia}
+            locale={localeIntl(locale)}
+            onSeleccionar={(d) => {
+              setDia(d);
+              setPeriodo("dia");
+            }}
+            etiquetaDia={(n) => tr(`calendarDays.${n}`)}
+            etiquetaBoton={tr("selectDay")}
           />
         </div>
         <div className="min-w-40 flex-1 space-y-1">
