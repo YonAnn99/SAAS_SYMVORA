@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  descuentoDeLinea,
   etiquetaDescuento,
   montoDescuento,
   repartirDescuento,
+  topeMontoRenglon,
   validarDescuento,
 } from "@/features/pos/descuento-ticket";
 
@@ -181,5 +183,34 @@ describe("descuentoPropioDeRenglon", () => {
     expect(item.descuento).toBe(19); // 10 propio + 9 del ticket
     expect(descuentoPropioDeRenglon(item)).toBe(10);
     expect(descuentoPropioDeRenglon(linea(100))).toBe(0);
+  });
+});
+
+describe("topeMontoRenglon", () => {
+  it("un monto dentro del importe pasa tal cual", () => {
+    expect(topeMontoRenglon(5, 17)).toBe(5);
+  });
+
+  it("un monto mayor al importe se topa al importe (nunca más de 100 %)", () => {
+    expect(topeMontoRenglon(20, 17)).toBe(17);
+  });
+
+  it("negativo, cero o sin importe da 0", () => {
+    expect(topeMontoRenglon(-3, 17)).toBe(0);
+    expect(topeMontoRenglon(0, 17)).toBe(0);
+    expect(topeMontoRenglon(5, 0)).toBe(0);
+  });
+});
+
+describe("descuentoDeLinea", () => {
+  it("es el descuento propio del renglón a centavos", () => {
+    expect(descuentoDeLinea({ descuento: 1.7 })).toBe(1.7);
+    expect(descuentoDeLinea({ descuento: 0.333 })).toBe(0.33);
+  });
+
+  it("sin descuento o nulo es cero", () => {
+    expect(descuentoDeLinea({ descuento: 0 })).toBe(0);
+    expect(descuentoDeLinea({ descuento: null })).toBe(0);
+    expect(descuentoDeLinea({})).toBe(0);
   });
 });

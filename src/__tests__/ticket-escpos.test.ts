@@ -94,3 +94,28 @@ describe("ticket de venta en ESC/POS", () => {
     expect(txt).not.toContain("Subtotal $");
   });
 });
+
+describe("descuento por producto en el ticket térmico", () => {
+  it("con descuento solo en el primer producto, la línea sale bajo ese producto y no bajo el segundo", () => {
+    const receipt: SaleReceipt = {
+      ...base,
+      items: [
+        { ...base.items[0], nombre: "Agua bonafont 1.5lts", cantidad: 1, precioUnitario: 17, descuento: 1.7 },
+        { ...base.items[0], nombre: "Agua Bonafont 1litro", cantidad: 1, precioUnitario: 15, descuento: 0 },
+      ],
+      total: 30.3,
+      descuentoEtiqueta: "Descuento (10 %)",
+    };
+    const lineas = comoTexto(
+      ticketVentaEscPos({ receipt, negocio: { nombre: "Pruebas SYMVORA" }, ancho: 58, metodoPagoTexto: "Efectivo" })
+    ).split("\n");
+    const idx = lineas.findIndex((l) => l.includes("Agua bonafont 1.5lts"));
+    const idx2 = lineas.findIndex((l) => l.includes("Agua Bonafont 1litro"));
+    expect(idx).toBeGreaterThanOrEqual(0);
+    expect(idx2).toBeGreaterThan(idx);
+    const bajoPrimero = lineas.slice(idx, idx2);
+    expect(bajoPrimero.some((l) => l.includes("Descuento") && l.includes("-1.70"))).toBe(true);
+    const bajoSegundo = lineas.slice(idx2);
+    expect(bajoSegundo.filter((l) => l.includes("Descuento") && !l.includes("Subtotal")).length).toBe(1); // solo el global
+  });
+});

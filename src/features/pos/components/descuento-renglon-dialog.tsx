@@ -19,6 +19,7 @@ import {
   TOPE_DESCUENTO_CAJERO_PCT,
   errorDescuentoRenglon,
   montoDescuento,
+  topeMontoRenglon,
   type DescuentoTicket,
 } from "../descuento-ticket";
 import type { CartItem } from "../types/pos.types";
@@ -88,10 +89,12 @@ export function DescuentoRenglonDialog({
   }, [open, item?.productId, item?.varianteId]);
 
   const cambiarMonto = (v: string) => {
-    setMonto(v);
-    setUltimo("monto");
+    // El monto no pasa del importe del renglón: así el % nunca supera 100.
     const n = parseFloat(v);
-    setPct(n > 0 && importe > 0 ? texto((n / importe) * 100) : "");
+    const topado = Number.isNaN(n) ? n : topeMontoRenglon(n, importe);
+    setMonto(Number.isNaN(n) || topado === n ? v : texto(topado));
+    setUltimo("monto");
+    setPct(topado > 0 && importe > 0 ? texto((topado / importe) * 100) : "");
   };
 
   const cambiarPct = (v: string) => {
@@ -152,6 +155,7 @@ export function DescuentoRenglonDialog({
                   inputMode="decimal"
                   min="0"
                   step="0.01"
+                  max={importe}
                   placeholder="0.00"
                   value={monto}
                   onChange={(e) => cambiarMonto(e.target.value)}

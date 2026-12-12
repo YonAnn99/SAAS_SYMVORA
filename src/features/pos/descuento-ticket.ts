@@ -39,6 +39,20 @@ function importeCentavos(l: LineaConImporte): number {
  * Cuánto se descuenta, en pesos. El porcentaje se redondea a centavos; el
  * monto no puede pasar del subtotal (no hay tickets negativos).
  */
+/**
+ * Monto que puede quedar en el campo «monto» de un renglón: nunca negativo ni mayor a su importe
+ * (así el porcentaje equivalente tampoco pasa de 100 %).
+ */
+export function topeMontoRenglon(monto: number, importe: number): number {
+  if (!(monto > 0) || !(importe > 0)) return 0;
+  return Math.min(monto, importe);
+}
+
+/** Descuento propio de un renglón en pesos, a centavos. Lo que el ticket muestra bajo el producto. */
+export function descuentoDeLinea(item: { descuento?: number | null }): number {
+  return Math.round((item.descuento ?? 0) * 100) / 100;
+}
+
 export function montoDescuento(
   subtotal: number,
   descuento: DescuentoTicket | null
