@@ -25,6 +25,8 @@ interface Props {
   punteada?: boolean;
   etiquetaAgregar: string;
   onClick: (e: MouseEvent<HTMLButtonElement>) => void;
+  /** Clave de la fila para la pulsación larga del POS (`data-pos-item`). */
+  claveItem?: string;
 }
 
 /**
@@ -46,6 +48,7 @@ export function FilaProductoLista({
   punteada,
   etiquetaAgregar,
   onClick,
+  claveItem,
 }: Props) {
   const d = densidadLista(tamano);
   const metadatos = [categoria, codigo].filter(Boolean).join(" · ");
@@ -53,6 +56,7 @@ export function FilaProductoLista({
     <button
       type="button"
       onClick={onClick}
+      data-pos-item={claveItem}
       data-foto-pos={d.miniatura ? undefined : ""}
       aria-label={`${etiquetaAgregar}: ${nombre}${detalle ? ` ${detalle}` : ""}`}
       className={cn(

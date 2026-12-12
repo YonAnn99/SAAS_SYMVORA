@@ -92,6 +92,10 @@ import {
   precioConLista,
 } from "@/features/pos/price-list-pos";
 import { ProductGrid } from "@/features/pos/components/product-grid";
+import { ProductoAccionesDialog, type DatosProductoAcciones } from "@/features/pos/components/producto-acciones-dialog";
+import { stockStatus } from "@/features/inventory/stock-status";
+import { resumenConVariantes } from "@/features/inventory/resumen-variantes";
+import { puedeVerRuta } from "@/lib/navigation";
 import { useVistaCatalogo } from "@/features/pos/use-vista-catalogo";
 import { TerminalPaymentDialog } from "@/features/pos/components/terminal-payment-dialog";
 import { TicketReceipt } from "@/features/pos/components/ticket-receipt";
@@ -709,6 +713,48 @@ export default function POSPage() {
     [priceLists, selectedPriceList]
   );
 
+  // Mantener el dedo sobre una tarjeta (táctil): ventana con foto, precio,
+  // existencias y botones Compartir / Editar / Agregar.
+  const [acciones, setAcciones] = useState<DatosProductoAcciones | null>(null);
+  const abrirAcciones = useCallback(
+    (product: Producto, variant: VarianteProducto | null) => {
+      const precioDeFila = (p: Producto, v: VarianteProducto | null) =>
+        precioConLista(v ? variantPrice(v, p) : p.precio_venta, mapaLista, p.id, v?.id ?? null);
+      if (variant) {
+        const stock = Number(variant.stock_actual);
+        const servicio = Boolean(product.es_servicio);
+        const estado = servicio ? "servicio" : stock <= 0 ? "agotado" : stock <= product.stock_minimo ? "bajo" : "ok";
+        setAcciones({ product, variant, precio: precioDeFila(product, variant), stock, estado });
+        return;
+      }
+      const variantesDe = variantsByProduct?.[product.id] ?? [];
+      if (variantesDe.length > 0) {
+        const precio = Math.min(...variantesDe.map((v) => precioDeFila(product, v)));
+        const stock = variantesDe.reduce((n, v) => n + Number(v.stock_actual), 0);
+        const estado = resumenConVariantes(product, variantesDe).estado;
+        setAcciones({ product, variant: null, precio, stock, estado });
+        return;
+      }
+      setAcciones({
+        product,
+        variant: null,
+        precio: precioDeFila(product, null),
+        stock: Number(product.stock_actual),
+        estado: stockStatus(product),
+      });
+    },
+    [mapaLista, variantsByProduct]
+  );
+
+  // Editar: solo con el módulo Productos habilitado para quien usa el POS.
+  const puedeEditarDesdePos = can("inventory.manage") && puedeVerRuta("/products", role, can);
+  const editarDesdeAcciones = useCallback(() => {
+    if (!acciones) return;
+    const id = acciones.product.id;
+    setAcciones(null);
+    router.push(`/products?editar=${id}`);
+  }, [acciones, router]);
+
   const handleAddProduct = useCallback(
     (product: Producto, origen?: HTMLElement | null) => {
       // Si abre las variantes, el vuelo sale de esta tarjeta al elegir una.
@@ -739,6 +785,23 @@ export default function POSPage() {
     },
     [variantsByProduct, addResolved, idsDeLista, nombreListaElegida, t]
   );
+
+  // Agregar desde la ventana: lo mismo que tocar la tarjeta.
+  const agregarDesdeAcciones = useCallback(() => {
+    if (!acciones) return;
+    const { product, variant } = acciones;
+    setAcciones(null);
+    if (variant) {
+      if (idsDeLista && !idsDeLista.has(product.id)) {
+        toast.error(t("pos.msg.notInListSwitch", { nombre: product.nombre, lista: nombreListaElegida }));
+        return;
+      }
+      addResolved(product, variant);
+      return;
+    }
+    handleAddProduct(product);
+  }, [acciones, idsDeLista, nombreListaElegida, t, addResolved, handleAddProduct]);
+
 
   // Adjunta la tarjeta de lealtad leida (ya normalizada) y asigna su cliente a
   // la venta. Lo usan el buscador/escaner de productos y el boton del QR.
@@ -1493,8 +1556,18 @@ export default function POSPage() {
           }
         />
 
+        <ProductoAccionesDialog
+          datos={acciones}
+          onOpenChange={(abierto) => {
+            if (!abierto) setAcciones(null);
+          }}
+          onAgregar={agregarDesdeAcciones}
+          onEditar={puedeEditarDesdePos ? editarDesdeAcciones : null}
+        />
+
         <ProductGrid
           products={filteredProducts}
+          onMantener={abrirAcciones}
           // Con catalogo en cache se muestra ya; el "cargando" solo sin nada que
           // enseñar.
           loading={loadingProducts && products.length === 0}

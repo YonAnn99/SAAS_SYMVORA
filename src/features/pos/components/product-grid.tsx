@@ -18,6 +18,7 @@ import { variantesVisiblesEnFavoritos } from "../favoritos-pos";
 import { seVendeComoGeneral } from "@/features/sucursales/stock";
 import { textoContenido } from "@/lib/unidades";
 import { useListaPorPartes } from "@/hooks/use-lista-por-partes";
+import { usePulsacionLarga } from "@/hooks/use-pulsacion-larga";
 import { clasesCuadricula, densidadLista, type DisposicionCatalogo, type TamanoCatalogo } from "../vista-catalogo";
 import { FilaProductoLista } from "./fila-producto-lista";
 
@@ -99,6 +100,8 @@ interface ProductGridProps {
   variantesFavoritas?: ReadonlySet<string>;
   /** Cuánto lleva ya el carrito: por producto (todas sus líneas) y por variante. */
   enCarrito?: { porProducto: Record<string, number>; porVariante: Record<string, number> };
+  /** Mantener el dedo (táctil) sobre una tarjeta: abre su ventana de acciones. */
+  onMantener?: (product: Producto, variant: VarianteProducto | null) => void;
 }
 
 /** La foto de la tarjeta tocada (`data-foto-pos`): de ahi despega el vuelo al carrito. */
@@ -157,6 +160,7 @@ export function ProductGrid({
   favoritos,
   variantesFavoritas,
   enCarrito,
+  onMantener,
 }: ProductGridProps) {
   const { formatear } = useMoneda();
   const t = useTranslations();
@@ -246,12 +250,29 @@ export function ProductGrid({
   );
   const itemsPintados = hayMas ? gridItems.slice(0, visibles) : gridItems;
 
+  // Mantener el dedo (solo táctil): la tarjeta tocada se resuelve por su clave.
+  const porClave = useMemo(() => new Map(gridItems.map((item) => [item.key, item])), [gridItems]);
+  const gesto = usePulsacionLarga((clave) => {
+    const item = porClave.get(clave);
+    if (!item || !onMantener || item.kind === "family-header") return;
+    onMantener(item.product, item.kind === "variant" ? item.variant : null);
+  });
+
   return (
     // En celular sin marco: las tarjetas van directo sobre el fondo y ganan el
     // ancho que se comian el borde y el relleno. `overscroll-y-contain`: al
     // llegar al borde de la lista no arrastra la pagina ni dispara el
     // "deslizar para recargar" del celular.
-    <div className="@container flex-1 overflow-y-auto overscroll-y-contain animate-fade-in-up stagger-2 sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-4">
+    <div
+      className="@container flex-1 select-none overflow-y-auto overscroll-y-contain animate-fade-in-up stagger-2 sm:rounded-lg sm:border sm:border-border sm:bg-card sm:p-4 [-webkit-touch-callout:none]"
+      onPointerDown={gesto.onPointerDown}
+      onPointerMove={gesto.onPointerMove}
+      onPointerUp={gesto.onPointerUp}
+      onPointerCancel={gesto.onPointerCancel}
+      onPointerLeave={gesto.onPointerLeave}
+      onClickCapture={gesto.onClickCapture}
+      onContextMenu={gesto.onContextMenu}
+    >
       {loading ? (
         <div className="flex items-center justify-center h-full">
           <p className="text-sm text-muted-foreground">{t("common.loading")}</p>
@@ -349,6 +370,7 @@ export function ProductGrid({
                 return (
                   <FilaProductoLista
                     key={item.key}
+                    claveItem={item.key}
                     tamano={tamano}
                     nombre={item.product.nombre}
                     detalle={variantLabel(item.variant)}
@@ -380,6 +402,7 @@ export function ProductGrid({
                 return (
                   <FilaProductoLista
                     key={item.key}
+                    claveItem={item.key}
                     tamano={tamano}
                     nombre={item.product.nombre}
                     detalle={t("pos.grid.general")}
@@ -410,6 +433,7 @@ export function ProductGrid({
               return (
                 <FilaProductoLista
                   key={product.id}
+                  claveItem={product.id}
                   tamano={tamano}
                   nombre={product.nombre}
                   detalle={
@@ -444,6 +468,7 @@ export function ProductGrid({
               return (
                 <button
                   key={item.key}
+                  data-pos-item={item.key}
                   onClick={(e) => {
                     if (agotado) {
                       toast.error(
@@ -555,6 +580,7 @@ export function ProductGrid({
               return (
                 <button
                   key={item.key}
+                  data-pos-item={item.key}
                   onClick={(e) => {
                     if (onAddVariant) {
                       onAddVariant(item.product, null, fotoDe(e));
@@ -640,6 +666,7 @@ export function ProductGrid({
             return (
               <button
                 key={product.id}
+                data-pos-item={product.id}
                 onClick={(e) => onAddProduct(product, fotoDe(e))}
                 className="relative flex flex-col items-start overflow-hidden rounded-lg border border-border bg-background hover:bg-accent hover:border-accent-foreground/20 transition-all duration-150 text-left animate-fade-in-up @max-md:rounded-2xl active:scale-[0.97]"
                 style={{ animationDelay: `${Math.min(index * 30, 300)}ms` }}

@@ -1250,6 +1250,16 @@
       "noFavoritesHint": "Márcalos con el corazón en el módulo de Productos para verlos aquí.",
       "inCart": "En el carrito: "
     },
+    "quickActions": {
+      "share": "Compartir",
+      "edit": "Editar",
+      "add": "Agregar al carrito",
+      "noCatalogHint": "Activa tu catálogo en línea para compartir productos",
+      "linkCopied": "Enlace copiado",
+      "shareFailed": "No se pudo compartir",
+      "service": "Servicio",
+      "soldOut": "Agotado"
+    },
     "checkout": {
       "blocked": {
         "noProducts": "Agrega productos",
@@ -1650,7 +1660,14 @@
       "sinDesgloseCorto": "sin desglose",
       "sinDesglose": "Sin desglose por método (cierre anterior a la actualización)",
       "totalOtros": "Total otros medios",
-      "metodos": { "efectivo": "Efectivo", "debit": "Tarjeta débito", "credit": "Tarjeta crédito", "card": "Tarjeta (terminal / otras)", "transfer": "Transferencia", "onCredit": "A crédito / fiado" },
+      "metodos": {
+        "efectivo": "Efectivo",
+        "debit": "Tarjeta débito",
+        "credit": "Tarjeta crédito",
+        "card": "Tarjeta (terminal / otras)",
+        "transfer": "Transferencia",
+        "onCredit": "A crédito / fiado"
+      },
       "colEfectivo": "Efectivo",
       "colOtros": "Otros medios",
       "colEsperado": "Esperado",
@@ -3693,13 +3710,7 @@
       "ano": "Último año",
       "dia": "Día específico"
     },
-    "previous": {
-      "dia": "Día anterior",
-      "semana": "Semana anterior",
-      "mes": "Mismo tramo del mes pasado",
-      "trimestre": "Trimestre anterior",
-      "ano": "Año anterior"
-    },
+    "previous": { "dia": "Día anterior", "semana": "Semana anterior", "mes": "Mismo tramo del mes pasado", "trimestre": "Trimestre anterior", "ano": "Año anterior" },
     "calendarDays": {
       "0": "Lu",
       "1": "Ma",

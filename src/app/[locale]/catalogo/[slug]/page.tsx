@@ -15,7 +15,11 @@ import { urlCatalogo } from "@/features/catalogo/slug";
  */
 export const dynamic = "force-dynamic";
 
-type Props = { params: Promise<{ locale: string; slug: string }> };
+type Props = {
+  params: Promise<{ locale: string; slug: string }>;
+  /** `?q=`: búsqueda inicial (la comparte el POS con el nombre del producto). */
+  searchParams?: Promise<{ q?: string | string[] }>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { locale, slug } = await params;
@@ -45,8 +49,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function CatalogoPage({ params }: Props) {
+export default async function CatalogoPage({ params, searchParams }: Props) {
   const { locale, slug } = await params;
+  const { q } = (await searchParams) ?? {};
+  const busquedaInicial = typeof q === "string" ? q.slice(0, 80) : "";
   setRequestLocale(locale);
 
   const datos = await obtenerCatalogoPublico(slug);
@@ -65,5 +71,7 @@ export default async function CatalogoPage({ params }: Props) {
     );
   }
 
-  return <CatalogoVista encabezado={datos.encabezado} paginaInicial={datos.pagina} />;
+  return (
+    <CatalogoVista encabezado={datos.encabezado} paginaInicial={datos.pagina} busquedaInicial={busquedaInicial} />
+  );
 }

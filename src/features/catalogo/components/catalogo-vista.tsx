@@ -104,6 +104,7 @@ export function CatalogoVista({
   paginaInicial,
   fuente,
   vistaPrevia = false,
+  busquedaInicial,
 }: {
   encabezado: CatalogoEncabezado;
   paginaInicial: CatalogoPagina;
@@ -111,6 +112,8 @@ export function CatalogoVista({
   fuente?: FuenteCatalogo;
   /** Dentro del módulo: no guarda el carrito ni abre WhatsApp. */
   vistaPrevia?: boolean;
+  /** `?q=` del enlace (lo que se comparte desde el POS): búsqueda inicial. */
+  busquedaInicial?: string;
 }) {
   const moneda = monedaDe(encabezado.moneda);
   const precio = (n: number) => formatearPrecio(n, moneda);
@@ -137,7 +140,7 @@ export function CatalogoVista({
 
   const [productos, setProductos] = useState(paginaInicial.productos);
   const [total, setTotal] = useState(paginaInicial.total);
-  const [busqueda, setBusqueda] = useState("");
+  const [busqueda, setBusqueda] = useState(busquedaInicial ?? "");
   const [categoriasElegidas, setCategoriasElegidas] = useState<string[]>([]);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [cargando, setCargando] = useState(false);
@@ -184,7 +187,7 @@ export function CatalogoVista({
   const temporizador = useRef<number | null>(null);
   const peticion = useRef<AbortController | null>(null);
 
-  async function consultar(q: string, cats: string[], offset: number) {
+  async function consultar(q: string, cats: string[], offset: number): Promise<CatalogoProducto[] | null> {
     peticion.current?.abort();
     const control = new AbortController();
     peticion.current = control;
@@ -192,19 +195,35 @@ export function CatalogoVista({
     setError(null);
     try {
       const pagina = await consultarFuente(q, cats, offset, control.signal);
-      if (control.signal.aborted) return;
+      if (control.signal.aborted) return null;
       if ("error" in pagina) {
         setError(pagina.error);
-        return;
+        return null;
       }
       setTotal(pagina.total);
       setProductos((previos) => (offset ? [...previos, ...pagina.productos] : pagina.productos));
+      return pagina.productos;
     } catch (e) {
       if ((e as Error).name !== "AbortError") setError("Sin conexión. Revisa tu internet.");
     } finally {
       if (peticion.current === control) setCargando(false);
     }
+    return null;
   }
+
+  // Enlace compartido con ?q=: busca una vez al entrar. Si sale un solo producto,
+  // abre su detalle directo (es lo que el cliente recibió).
+  const busquedaPedida = useRef(busquedaInicial ?? "");
+  useEffect(() => {
+    const q = busquedaPedida.current.trim();
+    if (!q) return;
+    busquedaPedida.current = "";
+    void consultar(q, [], 0).then((lista) => {
+      if (lista?.length === 1) setElegido(lista[0]);
+    });
+    // Solo al montar: la búsqueda inicial no se repite.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   function cambiarBusqueda(texto: string) {
     setBusqueda(texto);

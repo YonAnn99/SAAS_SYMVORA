@@ -1250,6 +1250,16 @@
       "noFavoritesHint": "Mark them with the heart in the Products module to see them here.",
       "inCart": "In cart: "
     },
+    "quickActions": {
+      "share": "Share",
+      "edit": "Edit",
+      "add": "Add to cart",
+      "noCatalogHint": "Turn on your online catalog to share products",
+      "linkCopied": "Link copied",
+      "shareFailed": "Couldn't share",
+      "service": "Service",
+      "soldOut": "Sold out"
+    },
     "checkout": {
       "blocked": {
         "noProducts": "Add products",
@@ -1650,7 +1660,14 @@
       "sinDesgloseCorto": "no breakdown",
       "sinDesglose": "No breakdown by method (closing before the update)",
       "totalOtros": "Total other methods",
-      "metodos": { "efectivo": "Cash", "debit": "Debit card", "credit": "Credit card", "card": "Card (terminal / other)", "transfer": "Transfer", "onCredit": "On credit" },
+      "metodos": {
+        "efectivo": "Cash",
+        "debit": "Debit card",
+        "credit": "Credit card",
+        "card": "Card (terminal / other)",
+        "transfer": "Transfer",
+        "onCredit": "On credit"
+      },
       "colEfectivo": "Cash",
       "colOtros": "Other methods",
       "colEsperado": "Expected",
@@ -3693,13 +3710,7 @@
       "ano": "Last year",
       "dia": "Specific day"
     },
-    "previous": {
-      "dia": "Previous day",
-      "semana": "Previous week",
-      "mes": "Same stretch of last month",
-      "trimestre": "Previous quarter",
-      "ano": "Previous year"
-    },
+    "previous": { "dia": "Previous day", "semana": "Previous week", "mes": "Same stretch of last month", "trimestre": "Previous quarter", "ano": "Previous year" },
     "calendarDays": {
       "0": "Mo",
       "1": "Tu",

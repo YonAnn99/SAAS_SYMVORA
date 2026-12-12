@@ -316,6 +316,19 @@ export default function ProductsPage() {
   const tabOculta = activeTab === "lots" && !modulos.permite_lotes_caducidad;
   const currentTab = showInventoryTabs && !tabOculta ? activeTab : "catalog";
 
+  // Llegada desde el POS («Editar» de la ventana al mantener el dedo sobre un
+  // producto): abre su formulario una sola vez y quita el parámetro de la URL,
+  // para que al recargar no vuelva a abrirse.
+  const editarId = searchParams.get("editar");
+  const editarAtendido = useRef(false);
+  useEffect(() => {
+    if (!editarId || editarAtendido.current || loading || products.length === 0) return;
+    editarAtendido.current = true;
+    const producto = products.find((p) => p.id === editarId);
+    if (producto) openEditDialog(producto);
+    router.replace("/products");
+  }, [editarId, loading, products, openEditDialog, router]);
+
   // "Agregar producto -> Producto variante" (y la busqueda rapida para lotes y
   // ajustes): pasa a la pestaña y le pide abrir su ventana de crear (el dialogo
   // y su hook viven alli). Solo se ofrece si la pestaña existe.
