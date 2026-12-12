@@ -39,6 +39,9 @@ const ADMIN_ONLY_PATHS = [
   // `/products/price-lists`, que cuelga de `/products` — una ruta abierta a
   // todo el equipo a proposito — pero donde se definen los precios de venta.
   "/products/price-lists",
+  // El catálogo de productos es concedible (`inventory.view`, ver modules.ts):
+  // existencias, valor y márgenes. Sin esta línea `modules.ts` no se aplicaría.
+  "/products",
   "/pos",
   // Cifras del negocio y auditoria (migracion 088). `/dashboard` ya no esta
   // abierto a todos: el cajero va al POS (`inicioPara`). `/reports` estaba

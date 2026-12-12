@@ -8,12 +8,13 @@
  * ruta, lo mandaria a OTRA ruta negada — un bucle de redirecciones.
  *
  * Por eso el middleware usa esto en lugar de "/dashboard" a pelo: quien puede,
- * al dashboard; quien vende, al Punto de venta; y si no, al catalogo, que esta
- * abierto a todo miembro (`permission: null` en `modules.ts`) y por tanto nunca
- * puede provocar otra redireccion.
+ * al dashboard; quien vende, al Punto de venta; y si no, a Clientes, que esta
+ * abierto a todo miembro (sin permiso en `modules.ts`) y por tanto nunca puede
+ * provocar otra redireccion. El catalogo ya no sirve de respaldo: ahora pide
+ * `inventory.view`.
  */
-export function inicioPara(permisos: readonly string[]): "/dashboard" | "/pos" | "/products" {
+export function inicioPara(permisos: readonly string[]): "/dashboard" | "/pos" | "/customers" {
   if (permisos.includes("sales.view_reports")) return "/dashboard";
   if (permisos.includes("sales.create")) return "/pos";
-  return "/products";
+  return "/customers";
 }

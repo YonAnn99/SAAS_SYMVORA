@@ -52,7 +52,8 @@ const ROLE_BASE: Record<UserRole, string[]> = {
     "activity.view",
     "billing.view", "billing.create", "billing.stamp", "billing.cancel", "billing.config",
   ],
-  CAJERO: ["sales.create", "sales.discount_unlimited", "sales.void", "cash.manage", "purchases.manage", "inventory.view", "billing.view"],
+  // Sin `inventory.view`: el catálogo (existencias, valor y márgenes) es concedible por usuario.
+  CAJERO: ["sales.create", "sales.discount_unlimited", "sales.void", "cash.manage", "purchases.manage", "billing.view"],
 };
 
 export function PermissionsDialog({

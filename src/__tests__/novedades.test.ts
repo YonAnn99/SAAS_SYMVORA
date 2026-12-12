@@ -68,9 +68,10 @@ describe("novedad de una función dentro de un módulo (etiquetas, migración 13
   // 2026-11-20 a mediodía en CDMX: vigentes las dos.
   const ambas = new Date("2026-11-20T18:00:00Z");
 
-  it("la ve todo el equipo (el catálogo de Productos no pide permiso)", () => {
-    expect(etiquetas.permiso).toBeNull();
-    expect(novedadesPara(ambas, () => false)).toContain(etiquetas);
+  it("solo la ve quien tiene el catálogo (inventory.view); el cajero no lo tiene de fábrica", () => {
+    expect(etiquetas.permiso).toBe("inventory.view");
+    expect(novedadesPara(ambas, () => false)).not.toContain(etiquetas);
+    expect(novedadesPara(ambas, (p) => p === "inventory.view")).toContain(etiquetas);
   });
 
   it("la etiqueta va en el botón, no en el menú de Productos", () => {

@@ -85,10 +85,13 @@ describe("permissionForPath", () => {
     expect(permissionForPath("/activity")).toBe("activity.view");
   });
 
-  it("el CATÁLOGO de productos sigue abierto a todo el equipo", () => {
-    // /products es lo que el cajero consulta para vender. Mapearlo a
-    // inventory.manage dejaría a los cajeros sin catálogo.
-    expect(permissionForPath("/products")).toBeNull();
+  it("el CATÁLOGO de productos es concedible con inventory.view (ya no es de todo el equipo)", () => {
+    // Existencias, valor de venta y márgenes son información sensible: al cajero
+    // no se le concede de fábrica; el dueño lo enciende por usuario.
+    expect(permissionForPath("/products")).toBe("inventory.view");
+    const catalogo = MODULES.find((m) => m.key === "products")!;
+    expect(catalogo.grantable).toBe(true);
+    expect(GRANTABLE_PERMISSIONS.has("inventory.view")).toBe(true);
     expect(MODULES.find((m) => m.key === "inventory")!.permission).toBe("inventory.manage");
   });
 
@@ -103,7 +106,7 @@ describe("permissionForPath", () => {
     expect(permissionForPath("/products/price-lists")).toBe("inventory.manage");
     expect(permissionForPath("/products/price-lists/abc-123")).toBe("inventory.manage");
     // Y la pantalla de al lado no se contamina.
-    expect(permissionForPath("/products")).toBeNull();
+    expect(permissionForPath("/products")).toBe("inventory.view");
   });
 
   it("protege las rutas de administración con su permiso", () => {

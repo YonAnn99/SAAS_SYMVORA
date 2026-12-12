@@ -114,7 +114,8 @@ export const NOVEDADES: readonly Novedad[] = [
     id: "etiquetas-codigos",
     href: "/products",
     funcion: "etiquetas",
-    permiso: null,
+    // Antes `null` (catálogo abierto a todos); ahora el catálogo exige inventory.view.
+    permiso: "inventory.view",
     desde: "2026-11-12",
     hasta: "2026-12-03",
     titulo: "Nuevo: etiquetas con código de barras",

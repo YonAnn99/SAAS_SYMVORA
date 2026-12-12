@@ -238,7 +238,6 @@ describe("filterNavigation", () => {
   const PERMISOS_CAJERO = [
     "billing.view",
     "cash.manage",
-    "inventory.view",
     "purchases.manage",
     "sales.create",
   ];
@@ -250,7 +249,6 @@ describe("filterNavigation", () => {
     // permisos.
     expect(filterNavigation("CAJERO", comoCajero).map((i) => i.href)).toEqual([
       "/pos",
-      "/products",
       "/customers",
       // Finanzas SÍ aparece desde la migración 062. No es una fuga de permisos:
       // la pantalla solo muestra la caja del propio usuario, y el cajero tiene
@@ -260,6 +258,11 @@ describe("filterNavigation", () => {
       "/purchase-orders",
       "/suggestions",
     ]);
+  });
+
+  it("un CAJERO con inventory.view concedido SÍ ve el catálogo", () => {
+    const conCatalogo = (p: string) => comoCajero(p) || p === "inventory.view";
+    expect(filterNavigation("CAJERO", conCatalogo).map((i) => i.href)).toContain("/products");
   });
 
   it("un CAJERO NO ve los módulos de administración", () => {
@@ -288,7 +291,9 @@ describe("filterNavigation", () => {
     // Sin permisos resueltos no se enseñan las cifras del negocio: desde la
     // migracion 088 el dashboard pide `sales.view_reports`.
     expect(visibles).not.toContain("/dashboard");
-    expect(visibles).toContain("/products");
+    // El catálogo ya necesita inventory.view: sin permisos resueltos no se ve.
+    expect(visibles).not.toContain("/products");
+    expect(visibles).toContain("/customers");
   });
 });
 

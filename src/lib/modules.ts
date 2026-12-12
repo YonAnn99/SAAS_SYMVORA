@@ -51,18 +51,17 @@ export const MODULES: ModuleDefinition[] = [
     grantable: true,
   },
   {
-    // El catálogo de /products está abierto a todo miembro: es lo que el
-    // cajero consulta para vender. NO confundir con el módulo "inventory",
-    // que son las pestañas de variantes/lotes/ajustes dentro de esa misma
-    // página. Mapear /products a inventory.manage dejaría a los cajeros sin
-    // catálogo, que es justo lo contrario de lo que se quiere.
+    // Antes el catálogo estaba abierto a todo miembro. Ahora es un módulo
+    // concedible con `inventory.view`: ve existencias, valor de venta y márgenes,
+    // que es información sensible. Al cajero no se le concede de fábrica.
+    // Las pestañas de inventario (variantes, lotes, ajustes) siguen en el módulo
+    // "inventory" de abajo, con `inventory.manage`.
     key: "products",
     label: "Catálogo de productos",
-    description: "Consultar el catálogo (abierto a todo el equipo)",
+    description: "Consultar productos, existencias, valor y márgenes",
     paths: ["/products"],
-    permission: null,
-    grantable: false,
-    notGrantableReason: "Todo el equipo necesita consultar el catálogo.",
+    permission: "inventory.view",
+    grantable: true,
   },
   {
     key: "inventory",

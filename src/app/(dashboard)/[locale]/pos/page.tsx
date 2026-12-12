@@ -179,10 +179,14 @@ export default function POSPage() {
   const { can } = usePermissions();
   const { modulos, terminalExterna } = useModulos();
   const esDemo = useIsDemo();
-  // A donde se sale del POS si no se abre caja. El dashboard solo para quien lo
-  // ve: al cajero (migracion 088) el middleware lo devolveria aqui, al mismo
-  // aviso, y cancelar no haria nada. El catalogo esta abierto a todos.
-  const salidaDelPos = can("sales.view_reports") ? "/dashboard" : "/products";
+  // A donde se sale del POS si no se abre caja. Cada destino solo si la persona
+  // puede verlo: si no, el middleware la devolveria al mismo aviso y cancelar no
+  // haria nada. Sin dashboard ni catalogo, Clientes (abierto a todo el equipo).
+  const salidaDelPos = can("sales.view_reports")
+    ? "/dashboard"
+    : can("inventory.view")
+      ? "/products"
+      : "/customers";
   // Solo el dueño cambia de sucursal desde aqui (ver `sucursalDelPos`).
   const modoDueno = role === "SUPER_ADMIN" && hayVarias;
   const sucursalPos = sucursalDelPos({

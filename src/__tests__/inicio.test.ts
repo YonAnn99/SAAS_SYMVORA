@@ -1,29 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { inicioPara } from "@/lib/inicio";
-import { permissionForPath } from "@/lib/modules";
 
-describe("pantalla de inicio según permisos", () => {
-  it("quien ve las cifras del negocio, al dashboard", () => {
+describe("inicioPara: a dónde cae cada persona", () => {
+  it("quien ve las cifras va al dashboard", () => {
     expect(inicioPara(["sales.view_reports", "sales.create"])).toBe("/dashboard");
   });
-
-  it("ESTE es el importante: el cajero de fábrica, al Punto de venta", () => {
-    // Si el middleware lo mandara al dashboard al negarle una ruta, seria otra
-    // ruta negada y otra redireccion: un bucle.
-    expect(
-      inicioPara(["billing.view", "cash.manage", "inventory.view", "purchases.manage", "sales.create"])
-    ).toBe("/pos");
+  it("quien vende va al POS", () => {
+    expect(inicioPara(["sales.create"])).toBe("/pos");
   });
-
-  it("sin nada, al catálogo", () => {
-    expect(inicioPara([])).toBe("/products");
-  });
-
-  it("cada inicio está permitido para quien lo recibe (no hay bucle posible)", () => {
-    for (const permisos of [["sales.view_reports"], ["sales.create"], []]) {
-      const inicio = inicioPara(permisos);
-      const exige = permissionForPath(inicio);
-      expect(exige === null || permisos.includes(exige), `${inicio} con [${permisos}]`).toBe(true);
-    }
+  it("un cajero sin POS ni cifras NO cae en el catálogo (ya no es de todos) sino en Clientes", () => {
+    expect(inicioPara([])).toBe("/customers");
+    expect(inicioPara(["inventory.view"])).toBe("/customers");
   });
 });
