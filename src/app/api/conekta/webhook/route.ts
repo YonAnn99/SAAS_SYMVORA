@@ -5,6 +5,7 @@ import { precioCobroCents, precioNivelCobroCents, trasCobrar } from "@/features/
 import { esNivel, type Nivel } from "@/lib/niveles";
 import { metodoDePagoConekta } from "@/features/payments/metodo-pago-conekta";
 import { cicloYaPagado } from "@/features/payments/ciclo-pagado";
+import { eventoDeSuscripcionVigente } from "@/features/payments/suscripcion-evento";
 import { PROMO_META_99 } from "@/lib/pricing";
 
 // Presupuesto de ejecucion explicito. Sin el, una llamada lenta a un tercero
@@ -737,9 +738,17 @@ export async function POST(request: Request) {
         // acceso ya está cubierto hasta `current_period_end`. Caso real: Clarabella Store (9-dic-2026).
         const { data: subVigente } = await supabase
           .from("subscriptions")
-          .select("current_period_end")
+          .select("current_period_end, conekta_subscription_id")
           .eq("conekta_customer_id", customerId)
           .maybeSingle();
+        // Un fallo de una suscripción vieja no toca la vigente (ver `suscripcion-evento.ts`).
+        if (subVigente && !eventoDeSuscripcionVigente(data.id, subVigente.conekta_subscription_id)) {
+          console.warn("[conekta-webhook] fallo de una suscripción que no es la vigente; estado sin cambios", {
+            cliente: customerId,
+            suscripcionEvento: data.id,
+          });
+          break;
+        }
         if (subVigente && cicloYaPagado(subVigente.current_period_end)) {
           console.warn("[conekta-webhook] cobro rechazado con periodo pagado vigente; estado sin cambios", {
             cliente: customerId,
@@ -784,6 +793,20 @@ export async function POST(request: Request) {
 
       case "subscription.canceled": {
         const customerId = data.customer_id;
+
+        // Cancelar la suscripción VIEJA no debe marcar como cancelada la vigente del mismo cliente.
+        const { data: subActual } = await supabase
+          .from("subscriptions")
+          .select("conekta_subscription_id")
+          .eq("conekta_customer_id", customerId)
+          .maybeSingle();
+        if (subActual && !eventoDeSuscripcionVigente(data.id, subActual.conekta_subscription_id)) {
+          console.warn("[conekta-webhook] cancelación de una suscripción que no es la vigente; estado sin cambios", {
+            cliente: customerId,
+            suscripcionEvento: data.id,
+          });
+          break;
+        }
 
         await supabase
           .from("subscriptions")
