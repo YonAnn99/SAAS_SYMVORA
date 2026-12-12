@@ -3606,6 +3606,8 @@
     }
   },
   "reports": {
+    "limitedTitle": "Your sales",
+    "limitedSubtitle": "History of your sales. You can cancel or correct a sale you got wrong.",
     "charts": {
       "profit": "Profit",
       "revenue": "Revenue (excl. VAT)",

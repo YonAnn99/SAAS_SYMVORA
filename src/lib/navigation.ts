@@ -17,7 +17,7 @@ import {
   ClipboardList,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
-import { permissionForPath } from "@/lib/modules";
+import { permisosQueAbrenRuta, permissionForPath } from "@/lib/modules";
 import { hasRole } from "@/lib/rbac";
 import { FUNCIONES_HEREDADO, rutaPermitidaPorPlan, type FuncionesPlan } from "@/lib/niveles";
 import type { UserRole } from "@/lib/types/database";
@@ -195,7 +195,7 @@ export function puedeVerRuta(
   // `FUNCIONES_HEREDADO`: sin nivel no se esconde nada.
   if (!rutaPermitidaPorPlan(href, plan)) return false;
   const permission = permissionForPath(href);
-  if (permission) return can(permission);
+  if (permission) return permisosQueAbrenRuta(href).some((p) => can(p));
   return !item?.minRole || hasRole(role, item.minRole);
 }
 

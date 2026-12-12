@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { after, type NextRequest, NextResponse } from "next/server";
-import { permissionForPath } from "@/lib/modules";
+import { permisosQueAbrenRuta, permissionForPath } from "@/lib/modules";
 import { inicioPara } from "@/lib/inicio";
 import type { UserRole } from "@/lib/types/database";
 import { isMarketingPath, stripLocale } from "@/lib/rutas-marketing";
@@ -352,7 +352,7 @@ export async function updateSession(request: NextRequest) {
         if (requiredPermission && contexto) {
           // Los permisos efectivos ya vinieron en el mismo RPC de arriba: aqui
           // no hay consulta adicional.
-          allowed = contexto.permisos.includes(requiredPermission);
+          allowed = permisosQueAbrenRuta(cleanPath).some((p) => contexto.permisos.includes(p));
         } else {
           // Ruta protegida que no está mapeada en modules.ts: se cae al
           // criterio anterior por rol en vez de dejarla pasar.

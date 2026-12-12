@@ -52,7 +52,7 @@ const ROLE_BASE: Record<UserRole, string[]> = {
     "activity.view",
     "billing.view", "billing.create", "billing.stamp", "billing.cancel", "billing.config",
   ],
-  CAJERO: ["sales.create", "cash.manage", "purchases.manage", "inventory.view", "billing.view"],
+  CAJERO: ["sales.create", "sales.discount_unlimited", "sales.void", "cash.manage", "purchases.manage", "inventory.view", "billing.view"],
 };
 
 export function PermissionsDialog({

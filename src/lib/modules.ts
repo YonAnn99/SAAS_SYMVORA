@@ -244,3 +244,22 @@ export function permissionForPath(path: string): string | null {
 
   return match?.permission ?? null;
 }
+
+/**
+ * Permisos que abren una ruta CON ACCESO PARCIAL: quien los tiene entra, pero solo a una parte.
+ * `/reports` con `sales.void`: el cajero ve solo la pestaña Historial (sus ventas), para poder
+ * cancelar o corregir una venta equivocada. `/dashboard` NO se abre con esto (es el mismo módulo).
+ */
+const ACCESO_PARCIAL_POR_RUTA: Record<string, string[]> = {
+  "/reports": ["sales.void"],
+};
+
+/** Todos los permisos que abren una ruta: el principal de `permissionForPath` más los de acceso parcial. */
+export function permisosQueAbrenRuta(path: string): string[] {
+  const principal = permissionForPath(path);
+  if (!principal) return [];
+  const ruta = Object.keys(ACCESO_PARCIAL_POR_RUTA).find(
+    (r) => path === r || path.startsWith(`${r}/`)
+  );
+  return [principal, ...(ruta ? ACCESO_PARCIAL_POR_RUTA[ruta] : [])];
+}

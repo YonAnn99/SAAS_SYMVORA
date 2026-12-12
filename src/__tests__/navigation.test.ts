@@ -4,6 +4,7 @@ import {
   VISIBLE_NAVIGATION,
   filterNavigation,
   moduleLabelKeyForPath,
+  puedeVerRuta,
   navegacionDock,
   stripLocale,
 } from "@/lib/navigation";
@@ -311,5 +312,18 @@ describe("dock de celular", () => {
     const { fijos, resto } = navegacionDock(visibles);
     expect(fijos.filter((i) => resto.includes(i))).toEqual([]);
     expect(fijos.length + resto.length).toBe(visibles.length);
+  });
+});
+
+describe("cajero con sales.void (Historial de Reportes)", () => {
+  it("ve Reportes en el menú, pero no Dashboard", () => {
+    const can = (permiso: string | null) => permiso === "sales.void" || permiso === "sales.create";
+    expect(puedeVerRuta("/reports", "CAJERO", can)).toBe(true);
+    expect(puedeVerRuta("/dashboard", "CAJERO", can)).toBe(false);
+  });
+
+  it("sin sales.void ni sales.view_reports no ve Reportes", () => {
+    const can = (permiso: string | null) => permiso === "sales.create";
+    expect(puedeVerRuta("/reports", "CAJERO", can)).toBe(false);
   });
 });

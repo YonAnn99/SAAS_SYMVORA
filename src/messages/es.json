@@ -3606,6 +3606,8 @@
     }
   },
   "reports": {
+    "limitedTitle": "Tus ventas",
+    "limitedSubtitle": "Historial de tus ventas. Puedes cancelar o corregir una venta equivocada.",
     "charts": {
       "profit": "Ganancia",
       "revenue": "Ingresos (sin IVA)",

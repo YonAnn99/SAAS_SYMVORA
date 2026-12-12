@@ -5,6 +5,7 @@ import {
   GRANTABLE_MODULES,
   GRANTABLE_PERMISSIONS,
   MODULES,
+  permisosQueAbrenRuta,
   permissionForPath,
 } from "@/lib/modules";
 
@@ -291,5 +292,24 @@ describe("el middleware enciende el control de TODAS las rutas con permiso", () 
         `${ruta} exige permiso en modules.ts pero NO está en ADMIN_ONLY_PATHS/SUPER_ADMIN_ONLY_PATHS: el middleware la deja pasar sin comprobar nada`
       ).toBe(true);
     }
+  });
+});
+
+describe("permisosQueAbrenRuta (acceso parcial)", () => {
+  it("/reports también se abre con sales.void: el cajero entra solo al Historial", () => {
+    expect(permisosQueAbrenRuta("/reports")).toEqual(["sales.view_reports", "sales.void"]);
+    expect(permisosQueAbrenRuta("/reports/algo")).toEqual(["sales.view_reports", "sales.void"]);
+  });
+
+  it("/dashboard NO se abre con sales.void (es el mismo módulo, pero sin acceso parcial)", () => {
+    expect(permisosQueAbrenRuta("/dashboard")).toEqual(["sales.view_reports"]);
+  });
+
+  it("una ruta sin permiso no pide nada", () => {
+    expect(permisosQueAbrenRuta("/customers")).toEqual([]);
+  });
+
+  it("el permiso principal sigue siendo el de permissionForPath", () => {
+    expect(permisosQueAbrenRuta("/reports")[0]).toBe(permissionForPath("/reports"));
   });
 });

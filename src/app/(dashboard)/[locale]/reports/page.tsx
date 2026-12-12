@@ -34,6 +34,7 @@ import {
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { leerPorTramos } from "@/lib/leer-por-tramos";
 import { useCurrentTenant } from "@/hooks/use-current-tenant";
+import { usePermissions } from "@/hooks/use-permissions";
 import { useSucursal } from "@/contexts/sucursal-context";
 import { SucursalSelector } from "@/features/sucursales/components/sucursal-selector";
 import { toast } from "sonner";
@@ -162,6 +163,10 @@ export default function ReportsPage() {
   const li = localeIntl(locale);
   const { tenantId, tenantName, moneda, loading: tenantLoading } = useCurrentTenant();
   const { seleccionada: sucursalId, sucursales } = useSucursal();
+  const { can, loading: permisosCargando } = usePermissions();
+  // Las cifras del negocio (resumen, ventas, productos, clientes) piden `sales.view_reports`. Sin
+  // ese permiso (cajero con `sales.void`) la pantalla es solo el Historial de SUS ventas: no se piden cifras.
+  const puedeCifras = !permisosCargando && can("sales.view_reports");
   // Cache entre modulos (`lib/cache-datos.ts`), por negocio, sucursal, periodo,
   // fecha elegida y DIA de hoy (el "mes" de hoy no es el de mañana). La vista
   // inicial es "mes" sin fecha: es la que se pinta al instante al volver.
@@ -212,7 +217,7 @@ export default function ReportsPage() {
   const [versionHistorial, setVersionHistorial] = useState(0);
 
   const fetchReportData = useCallback(async () => {
-    if (!tenantId) return;
+    if (!tenantId || !puedeCifras) return;
     const clave = claveReporte(tenantId, sucursalId, periodo, selectedDate, locale);
     const previo = leerCache<{ datos: ReportData; truncado: boolean }>(clave);
     // Periodo ya visto: se pinta lo guardado y se actualiza por detras.
@@ -533,17 +538,17 @@ export default function ReportsPage() {
     }
 
     setLoading(false);
-  }, [periodo, tenantId, selectedDate, sucursalId, locale, li, t, tr]);
+  }, [periodo, tenantId, selectedDate, sucursalId, locale, li, t, tr, puedeCifras]);
 
   useEffect(() => {
-    if (!tenantLoading && tenantId) {
+    if (!tenantLoading && tenantId && puedeCifras) {
       if (periodo === "dia" && !selectedDate) return;
       // Diferido, convencion del repo: `fetchReportData` hace setState de
       // inmediato y llamarlo dentro del efecto encadena renders.
       const t = window.setTimeout(() => void fetchReportData(), 0);
       return () => window.clearTimeout(t);
     }
-  }, [tenantLoading, tenantId, fetchReportData, periodo, selectedDate]);
+  }, [tenantLoading, tenantId, fetchReportData, periodo, selectedDate, puedeCifras]);
 
   const handleSelectDay = useCallback(
     (date: Date) => {
@@ -563,8 +568,10 @@ export default function ReportsPage() {
 
   const [exportando, setExportando] = useState(false);
   const [grupo, setGrupo] = useState<GrupoReporte>("resumen");
+  // Sin cifras, la única pestaña es el Historial.
+  const grupoActivo: GrupoReporte = puedeCifras ? grupo : "historial";
   const grupoClase = (g: GrupoReporte) =>
-    cn("space-y-6 md:space-y-8", grupo !== g && "hidden");
+    cn("space-y-6 md:space-y-8", grupoActivo !== g && "hidden");
 
   // Exporta lo que se ve: el mismo periodo, sucursal y cifras de la pantalla,
   // mas la lista de ventas (RPC `listar_ventas`: un cajero solo las suyas).
@@ -666,8 +673,14 @@ export default function ReportsPage() {
         <div>
           <EncabezadoModulo
             // En celular solo «Reportes»; desde `sm`, el titulo completo.
-            titulo={<>{tr("title")}<span className="max-sm:hidden"> {tr("titleSuffix")}</span></>}
-            descripcion={tr("subtitle")}
+            titulo={
+              puedeCifras ? (
+                <>{tr("title")}<span className="max-sm:hidden"> {tr("titleSuffix")}</span></>
+              ) : (
+                tr("limitedTitle")
+              )
+            }
+            descripcion={puedeCifras ? tr("subtitle") : tr("limitedSubtitle")}
           />
         </div>
         {/* En celular se acomodan en dos filas: sucursal y periodo, y abajo
@@ -783,6 +796,7 @@ export default function ReportsPage() {
             </PopoverContent>
           </Popover>
 
+          {puedeCifras && (
           <DropdownMenu>
             <DropdownMenuTrigger
               disabled={loading || exportando || sinRango}
@@ -807,6 +821,7 @@ export default function ReportsPage() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
           <BotonActualizar
             onActualizar={async () => {
               setVersionHistorial((v) => v + 1);
@@ -816,7 +831,8 @@ export default function ReportsPage() {
         </div>
       </div>
 
-      {/* Pestañas, fijas arriba (el scroll es el <main>). */}
+      {/* Pestañas, fijas arriba (el scroll es el <main>). Sin cifras no hay pestañas: solo el Historial. */}
+      {puedeCifras && (
       <Tabs
         id="pestanas-reporte"
         value={grupo}
@@ -835,6 +851,7 @@ export default function ReportsPage() {
           ))}
         </TabsList>
       </Tabs>
+      )}
 
       <div className={grupoClase("resumen")}>
       {/* Summary Cards */}
