@@ -36,6 +36,8 @@ export interface CatalogoEncabezado {
 export interface CatalogoVariante {
   id: string;
   etiqueta: string;
+  /** Migración 177: descripción propia de la variante (NULL si no tiene). */
+  descripcion?: string | null;
   /** Ausente si el negocio no muestra precios. */
   precio?: number;
   imagen_url: string | null;

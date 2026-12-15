@@ -753,6 +753,11 @@ function HojaEleccion({
               ))}
             </div>
             {disponibles.length === 0 && <p className="mt-2 text-sm text-slate-500">Todas las opciones están agotadas.</p>}
+            {textoDescripcion(variante?.descripcion) && (
+              <p className="mt-3 text-sm leading-relaxed whitespace-pre-line break-words text-slate-700">
+                {textoDescripcion(variante?.descripcion)}
+              </p>
+            )}
           </fieldset>
         )}
 
