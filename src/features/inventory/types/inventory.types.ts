@@ -74,6 +74,8 @@ export interface ProductFormData {
   stock_minimo: string;
   es_servicio: boolean;
   categoria: string;
+  /** Migración 178. Solo tiene sentido con categoría. */
+  subcategoria: string;
   permite_lotes: boolean;
   permite_variantes: boolean;
 }
@@ -97,6 +99,7 @@ export const defaultProductFormData: ProductFormData = {
   stock_minimo: "0",
   es_servicio: false,
   categoria: "",
+  subcategoria: "",
   permite_lotes: false,
   permite_variantes: false,
 };

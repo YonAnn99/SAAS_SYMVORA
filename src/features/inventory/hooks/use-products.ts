@@ -15,6 +15,8 @@ import {
   updateProduct,
   type ProductInput,
 } from "../services/product-service";
+import { fetchCategorias } from "../services/categoria-service";
+import type { FilaCategoria } from "../arbol-categorias";
 import { useConfirmar } from "@/components/ui/confirmar";
 import {
   EMPTY_FILTERS,
@@ -86,6 +88,10 @@ export function useProducts(
   // mismo catalogo con distintos favoritos.
   const [favoritos, setFavoritos] = useState<Set<string>>(() => new Set(enCache?.favoritos));
 
+  // Árbol de categorías (migración 178): incluye las que se crearon en la pestaña
+  // «Categorías» aunque ningún producto las use todavía.
+  const [arbolFilas, setArbolFilas] = useState<FilaCategoria[]>([]);
+
   const refetch = useCallback(async () => {
     if (!tenantId) return;
     // Pase lo que pase, el "Cargando" se apaga: sin esto, un error lo dejaba fijo y solo se salia con F5.
@@ -95,7 +101,7 @@ export function useProducts(
       // "Todas" de un usuario restringido son SUS locales: se suman esos, no el
       // total del negocio, que incluiria sucursales que no lleva.
       const sumarSuyas = !seleccionada && restringido;
-      const [data, favs, stockLocal] = await Promise.all([
+      const [data, favs, stockLocal, arbol] = await Promise.all([
         fetchProducts(tenantId),
         fetchFavoritos(tenantId),
         seleccionada
@@ -103,7 +109,10 @@ export function useProducts(
           : sumarSuyas
             ? fetchStockSucursal(permitidas)
             : Promise.resolve(null),
+        // Si el árbol no se puede leer, el catálogo sigue funcionando con lo de los productos.
+        fetchCategorias(tenantId).catch(() => [] as FilaCategoria[]),
       ]);
+      setArbolFilas(arbol);
       const productos = !stockLocal
         ? data
         : sumarSuyas
@@ -466,7 +475,9 @@ export function useProducts(
       (product) =>
         product.nombre.toLowerCase().includes(texto) ||
         product.codigo_barras?.toLowerCase().includes(texto) ||
-        product.sku?.toLowerCase().includes(texto)
+        product.sku?.toLowerCase().includes(texto) ||
+        product.categoria?.toLowerCase().includes(texto) ||
+        product.subcategoria?.toLowerCase().includes(texto)
     );
   }, [products, busquedaAplicada]);
 
@@ -496,11 +507,34 @@ export function useProducts(
 
   const categories = useMemo(
     () =>
-      [...new Set(products.map((p) => p.categoria).filter(Boolean))].sort((a, b) =>
-        String(a).localeCompare(String(b), "es")
-      ) as string[],
-    [products]
+      [
+        ...new Set([
+          ...products.map((p) => p.categoria).filter(Boolean),
+          ...arbolFilas.filter((f) => !f.padre_id).map((f) => f.nombre),
+        ]),
+      ].sort((a, b) => String(a).localeCompare(String(b), "es")) as string[],
+    [products, arbolFilas]
   );
+
+  // Subcategorías que ya usa cada categoría (migración 178). El formulario y el filtro las ofrecen.
+  const subcategoriasPorCategoria = useMemo(() => {
+    const mapa: Record<string, string[]> = {};
+    for (const p of products) {
+      if (!p.categoria || !p.subcategoria) continue;
+      const lista = (mapa[p.categoria] ??= []);
+      if (!lista.includes(p.subcategoria)) lista.push(p.subcategoria);
+    }
+    // Las subcategorías creadas en el árbol aparecen aunque ningún producto las use.
+    const raices = new Map(arbolFilas.filter((f) => !f.padre_id).map((f) => [f.id, f.nombre]));
+    for (const hija of arbolFilas) {
+      const padre = hija.padre_id ? raices.get(hija.padre_id) : undefined;
+      if (!padre) continue;
+      const lista = (mapa[padre] ??= []);
+      if (!lista.includes(hija.nombre)) lista.push(hija.nombre);
+    }
+    for (const lista of Object.values(mapa)) lista.sort((a, b) => a.localeCompare(b, "es"));
+    return mapa;
+  }, [products, arbolFilas]);
 
   const sinCategoriaCount = useMemo(
     () => products.filter((p) => !p.categoria).length,
@@ -520,6 +554,7 @@ export function useProducts(
     setFilters,
     stockCounts,
     categories,
+    subcategoriasPorCategoria,
     sinCategoriaCount,
     activeFilterCount,
     loading,

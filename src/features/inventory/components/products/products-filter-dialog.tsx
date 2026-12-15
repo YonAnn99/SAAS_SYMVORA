@@ -44,6 +44,8 @@ interface ProductsFilterDialogProps {
   stockCounts: Record<StockStatus, number>;
   /** Cuántos productos no tienen categoría. */
   sinCategoriaCount: number;
+  /** Subcategorías que ya usa cada categoría (migración 178). */
+  subcategoriasPorCategoria?: Record<string, string[]>;
 }
 
 // "servicio" al final: es el grupo que menos se consulta, pero tenerlo
@@ -58,6 +60,7 @@ export function ProductsFilterDialog({
   categories,
   stockCounts,
   sinCategoriaCount,
+  subcategoriasPorCategoria = {},
 }: ProductsFilterDialogProps) {
   const t = useTranslations("products.filters");
   const ts = useTranslations("products.stockStatus");
@@ -87,7 +90,12 @@ export function ProductsFilterDialog({
   const categoriaLabel =
     draft.categoria === SIN_CATEGORIA
       ? t("noCategory")
-      : (draft.categoria ?? t("allCategories"));
+      : draft.categoria && draft.subcategoria
+        ? `${draft.categoria} › ${draft.subcategoria}`
+        : (draft.categoria ?? t("allCategories"));
+  const subcategorias = draft.categoria && draft.categoria !== SIN_CATEGORIA
+    ? (subcategoriasPorCategoria[draft.categoria] ?? [])
+    : [];
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -158,7 +166,7 @@ export function ProductsFilterDialog({
                 label={t("allCategories")}
                 selected={draft.categoria === null}
                 onSelect={() => {
-                  setDraft((d) => ({ ...d, categoria: null }));
+                  setDraft((d) => ({ ...d, categoria: null, subcategoria: null }));
                   setShowCategories(false);
                 }}
               />
@@ -168,11 +176,37 @@ export function ProductsFilterDialog({
                   label={c}
                   selected={draft.categoria === c}
                   onSelect={() => {
-                    setDraft((d) => ({ ...d, categoria: c }));
-                    setShowCategories(false);
+                    // Cambiar de categoría quita la subcategoría vigente.
+                    setDraft((d) => ({ ...d, categoria: c, subcategoria: null }));
+                    if ((subcategoriasPorCategoria[c] ?? []).length === 0) setShowCategories(false);
                   }}
                 />
               ))}
+              {/* Subcategorías de la categoría elegida (si tiene). */}
+              {subcategorias.length > 0 && (
+                <div className="mt-2 border-t border-border pt-2">
+                  <p className="px-2 pb-1 text-xs text-muted-foreground">{t("subcategory")}</p>
+                  <CategoryOption
+                    label={t("allSubcategories")}
+                    selected={draft.subcategoria === null || draft.subcategoria === undefined}
+                    onSelect={() => {
+                      setDraft((d) => ({ ...d, subcategoria: null }));
+                      setShowCategories(false);
+                    }}
+                  />
+                  {subcategorias.map((s) => (
+                    <CategoryOption
+                      key={s}
+                      label={s}
+                      selected={draft.subcategoria === s}
+                      onSelect={() => {
+                        setDraft((d) => ({ ...d, subcategoria: s }));
+                        setShowCategories(false);
+                      }}
+                    />
+                  ))}
+                </div>
+              )}
               {/* Solo si hay alguno: ofrecer un filtro que devuelve cero
                   resultados es ruido. */}
               {sinCategoriaCount > 0 && (
@@ -181,7 +215,7 @@ export function ProductsFilterDialog({
                   count={sinCategoriaCount}
                   selected={draft.categoria === SIN_CATEGORIA}
                   onSelect={() => {
-                    setDraft((d) => ({ ...d, categoria: SIN_CATEGORIA }));
+                    setDraft((d) => ({ ...d, categoria: SIN_CATEGORIA, subcategoria: null }));
                     setShowCategories(false);
                   }}
                 />

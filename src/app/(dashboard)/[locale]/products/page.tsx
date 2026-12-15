@@ -9,7 +9,7 @@ import { useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import { SpecularActionButton } from "@/components/ui/specular-action-button";
 import { Input } from "@/components/ui/input";
-import { Search, Package, Palette, Calendar, Wrench, Archive, SlidersHorizontal, ChevronDown, Download, Barcode } from "lucide-react";
+import { Search, Package, Palette, Calendar, Wrench, Archive, FolderTree, SlidersHorizontal, ChevronDown, Download, Barcode } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -78,6 +78,11 @@ const LotsSection = dynamic(
   () => import("@/features/inventory/components/inventory-tabs").then((m) => m.LotsSection),
   { ssr: false }
 );
+const CategoriasTab = dynamic(
+  () =>
+    import("@/features/inventory/components/categorias/categorias-tab").then((m) => m.CategoriasTab),
+  { ssr: false }
+);
 const ProductosArchivadosSeccion = dynamic(
   () =>
     import("@/features/inventory/components/products/productos-archivados").then(
@@ -139,6 +144,7 @@ export default function ProductsPage() {
     setFilters,
     stockCounts,
     categories,
+    subcategoriasPorCategoria,
     sinCategoriaCount,
     activeFilterCount,
     loading,
@@ -308,7 +314,7 @@ export default function ProductsPage() {
     await Promise.all([refetch(), variantes.refetch()]);
   };
   const [activeTab, setActiveTab] = useState(
-    requestedTab && ["lots", "adjustments", "archived"].includes(requestedTab)
+    requestedTab && ["lots", "adjustments", "categories", "archived"].includes(requestedTab)
       ? requestedTab
       : "catalog"
   );
@@ -617,6 +623,10 @@ export default function ProductsPage() {
               <Wrench className="h-3.5 w-3.5 max-sm:hidden" />
               {t("products.page.tabAdjustments")}
             </TabsTrigger>
+            <TabsTrigger value="categories" className="gap-1.5 text-xs">
+              <FolderTree className="h-3.5 w-3.5 max-sm:hidden" />
+              {t("products.page.tabCategories")}
+            </TabsTrigger>
             <TabsTrigger value="archived" className="gap-1.5 text-xs">
               <Archive className="h-3.5 w-3.5 max-sm:hidden" />
               {t("products.page.tabArchived")}
@@ -820,6 +830,15 @@ export default function ProductsPage() {
                 onAbrirCrearAtendido={pedidoAtendido}
               />
             </TabsContent>
+            <TabsContent value="categories">
+              {tenantId && (
+                <CategoriasTab
+                  tenantId={tenantId}
+                  products={products}
+                  onCambio={() => void refetch()}
+                />
+              )}
+            </TabsContent>
             <TabsContent value="archived">
               {tenantId && (
                 <ProductosArchivadosSeccion
@@ -866,6 +885,7 @@ export default function ProductsPage() {
         onSave={handleSave}
         tenantId={tenantId ?? ""}
         categorias={categories}
+        subcategoriasPorCategoria={subcategoriasPorCategoria}
         permiteVariantes={ofrecerVariante}
         onSaveConVariantes={guardarProductoConVariantes}
       />
@@ -904,6 +924,7 @@ export default function ProductsPage() {
         categories={categories}
         stockCounts={stockCounts}
         sinCategoriaCount={sinCategoriaCount}
+        subcategoriasPorCategoria={subcategoriasPorCategoria}
       />
     </div>
   );

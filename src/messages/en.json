@@ -514,6 +514,7 @@
       "tabLots": "Lots",
       "tabAdjustments": "Adjustments",
       "tabArchived": "Archived",
+      "tabCategories": "Categories",
       "labels": "Labels",
       "exportTitle": "Products",
       "rowsName": "products",
@@ -554,7 +555,9 @@
       "quick": "Quick",
       "status": "Status",
       "categoryOne": "Category (one)",
-      "noMatch": "No filters with that name."
+      "noMatch": "No filters with that name.",
+      "subcategory": "Subcategory",
+      "allSubcategories": "All subcategories"
     },
     "badges": {
       "service": "Service",
@@ -605,6 +608,8 @@
       "createShort": "Create"
     },
     "form": {
+      "subcategory": "Subcategory",
+      "subcategoryNeedsCategory": "Choose a category first to add a subcategory.",
       "enterPrice": "Enter the sale price",
       "uploadError": "Error uploading the image: {detalle}",
       "tryAgain": "try again",
@@ -757,6 +762,37 @@
       "error": "Couldn't generate the code",
       "title": "Generate an internal barcode to print on labels",
       "label": "Generate"
+    },
+    "categorias": {
+      "title": "Categories and subcategories",
+      "intro": "Organize your catalog. Deleting a category does not delete its products: they are left without a category.",
+      "newPlaceholder": "New category (e.g. NISSAN)",
+      "newSubPlaceholder": "New subcategory (e.g. VERSA)",
+      "addRoot": "Add category",
+      "addSub": "Add subcategory",
+      "rename": "Rename",
+      "save": "Save",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleteConfirm": "Yes, delete",
+      "deleteTitle": "Delete \"{name}\"?",
+      "deleteWithProducts": "{count, plural, one {# product will be left without a category} other {# products will be left without a category}}. The products are not deleted.",
+      "deleteEmpty": "It has no products. It will be deleted without affecting anything.",
+      "count": "{count, plural, =0 {no products} one {# product} other {# products}}",
+      "empty": "No categories yet. They are created automatically when you type them in a product, or add them here.",
+      "loading": "Loading categories…",
+      "loadError": "Categories could not be loaded. Try again.",
+      "renamed": "Category renamed ({count} products updated)",
+      "deleted": "Category deleted ({count} products without a category)",
+      "created": {
+        "root": "Category created",
+        "sub": "Subcategory created"
+      },
+      "errors": {
+        "empty": "The name cannot be empty.",
+        "long": "The name is too long (maximum 50 characters).",
+        "duplicate": "There is already one with that name here."
+      }
     },
     "archived": {
       "variantRestored": "«{nombre}» was restored",

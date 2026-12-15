@@ -101,6 +101,8 @@ interface ProductDialogProps {
   tenantId: string;
   /** Categorias que ya usan los productos (para el desplegable). */
   categorias?: string[];
+  /** Subcategorías que ya usa cada categoría (migración 178). */
+  subcategoriasPorCategoria?: Record<string, string[]>;
   /** Módulo de variantes del negocio: ofrece la lista rápida al CREAR. */
   permiteVariantes?: boolean;
   /** Crea el producto general con sus variantes (lo arma la página). `true` si quedó guardado. */
@@ -121,6 +123,7 @@ export function ProductDialog({
   onSave,
   tenantId,
   categorias = [],
+  subcategoriasPorCategoria = {},
   permiteVariantes = false,
   onSaveConVariantes,
 }: ProductDialogProps) {
@@ -175,6 +178,7 @@ export function ProductDialog({
         stock_minimo: product.stock_minimo.toString(),
         es_servicio: product.es_servicio,
         categoria: product.categoria || "",
+        subcategoria: product.subcategoria || "",
         permite_lotes: product.permite_lotes,
         permite_variantes: product.permite_variantes,
       });
@@ -500,6 +504,8 @@ export function ProductDialog({
       stock_minimo: parseFloat(formData.stock_minimo) || 0,
       es_servicio: formData.es_servicio,
       categoria: formData.categoria || null,
+      // Sin categoría no hay subcategoría (la base la guarda NULL).
+      subcategoria: formData.categoria && formData.subcategoria ? formData.subcategoria : null,
       permite_lotes: formData.permite_lotes,
       permite_variantes: formData.permite_variantes,
       imagen_url,
@@ -665,9 +671,27 @@ export function ProductDialog({
               <Label className="text-xs">{t("products.form.category")}</Label>
               <SelectorCategoria
                 value={formData.categoria}
-                onChange={(c) => updateField("categoria", c)}
+                onChange={(c) => {
+                  // Si la subcategoría no existe en la nueva categoría, se quita.
+                  if (!(subcategoriasPorCategoria[c] ?? []).includes(formData.subcategoria)) updateField("subcategoria", "");
+                  updateField("categoria", c);
+                }}
                 categorias={categorias}
               />
+            </div>
+            <div className="space-y-1.5">
+              <Label className="text-xs">{t("products.form.subcategory")}</Label>
+              {formData.categoria ? (
+                <SelectorCategoria
+                  value={formData.subcategoria}
+                  onChange={(s) => updateField("subcategoria", s)}
+                  categorias={subcategoriasPorCategoria[formData.categoria] ?? []}
+                />
+              ) : (
+                <p className="rounded-md border border-dashed border-border px-3 py-2 text-xs text-muted-foreground">
+                  {t("products.form.subcategoryNeedsCategory")}
+                </p>
+              )}
             </div>
           </div>
           {avisarEmpaquetado && (

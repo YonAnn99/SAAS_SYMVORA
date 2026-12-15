@@ -157,6 +157,8 @@ export interface ProductFilters {
   stock: StockStatus[];
   /** `null` = todas. `"__sin__"` = solo los que no tienen categoría. */
   categoria: string | null;
+  /** Subcategoría (migración 178). Solo se usa con una categoría elegida. */
+  subcategoria?: string | null;
   sort: SortOption;
   /** Solo los que no tienen umbral de stock definido. */
   sinMinimo?: boolean;
@@ -169,6 +171,7 @@ export const SIN_CATEGORIA = "__sin__";
 export const EMPTY_FILTERS: ProductFilters = {
   stock: [],
   categoria: null,
+  subcategoria: null,
   sort: DEFAULT_SORT,
   sinMinimo: false,
   soloFavoritos: false,
@@ -179,6 +182,7 @@ export function countActiveFilters(filters: ProductFilters): number {
   return (
     (filters.stock.length > 0 ? 1 : 0) +
     (filters.categoria ? 1 : 0) +
+    (filters.subcategoria ? 1 : 0) +
     (filters.sort !== DEFAULT_SORT ? 1 : 0) +
     (filters.sinMinimo ? 1 : 0) +
     (filters.soloFavoritos ? 1 : 0)
@@ -187,6 +191,7 @@ export function countActiveFilters(filters: ProductFilters): number {
 
 interface FilterableProduct extends SortableProduct {
   categoria?: string | null;
+  subcategoria?: string | null;
   id?: string;
 }
 
@@ -228,6 +233,9 @@ export function applyProductFilters<T extends FilterableProduct>(
     // categoría", y el chip activo no haría nada en ese caso concreto.
     if (filters.categoria === SIN_CATEGORIA) {
       return !p.categoria;
+    }
+    if (filters.subcategoria && p.subcategoria !== filters.subcategoria) {
+      return false;
     }
     if (filters.categoria && p.categoria !== filters.categoria) {
       return false;

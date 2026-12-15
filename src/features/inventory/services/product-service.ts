@@ -20,6 +20,8 @@ export interface ProductInput {
   stock_minimo: number;
   es_servicio: boolean;
   categoria: string | null;
+  /** Migración 178: subcategoría (solo con categoría). */
+  subcategoria?: string | null;
   permite_lotes: boolean;
   permite_variantes: boolean;
   imagen_url: string | null;

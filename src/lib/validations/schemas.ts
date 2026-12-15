@@ -106,6 +106,7 @@ export const productSchema = z.object({
   stock_minimo: z.number().min(0, "El stock mínimo debe ser mayor a 0"),
   es_servicio: z.boolean().default(false),
   categoria: z.string().optional(),
+  subcategoria: z.string().max(50, "La subcategoría es muy larga").nullable().optional(),
   proveedor_id: z.string().uuid().optional(),
 });
 

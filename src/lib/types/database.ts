@@ -9,6 +9,30 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      categorias_producto: {
+        Row: {
+          id: string;
+          tenant_id: string;
+          nombre: string;
+          padre_id: string | null;
+          creado_en: string;
+        };
+        Insert: {
+          id?: string;
+          tenant_id: string;
+          nombre: string;
+          padre_id?: string | null;
+          creado_en?: string;
+        };
+        Update: {
+          id?: string;
+          tenant_id?: string;
+          nombre?: string;
+          padre_id?: string | null;
+          creado_en?: string;
+        };
+        Relationships: [];
+      };
       tenants: {
         Row: {
           id: string;
@@ -135,6 +159,7 @@ export type Database = {
           permite_variantes: boolean;
           permite_lotes: boolean;
           categoria: string | null;
+          subcategoria: string | null;
           proveedor_id: string | null;
           imagen_url: string | null;
           /** Fotos adicionales (migración 159), hasta 3. Ausente hasta aplicar la migración. */
@@ -164,6 +189,7 @@ export type Database = {
           permite_variantes?: boolean;
           permite_lotes?: boolean;
           categoria?: string | null;
+          subcategoria?: string | null;
           proveedor_id?: string | null;
           imagen_url?: string | null;
           imagenes_extra?: string[];
@@ -192,6 +218,7 @@ export type Database = {
           permite_variantes?: boolean;
           permite_lotes?: boolean;
           categoria?: string | null;
+          subcategoria?: string | null;
           proveedor_id?: string | null;
           imagen_url?: string | null;
           imagenes_extra?: string[];
@@ -1324,6 +1351,18 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      crear_categoria: {
+        Args: { p_tenant: string; p_nombre: string; p_padre_id?: string | null };
+        Returns: string;
+      };
+      renombrar_categoria: {
+        Args: { p_id: string; p_nombre: string };
+        Returns: number;
+      };
+      eliminar_categoria: {
+        Args: { p_id: string };
+        Returns: number;
+      };
       authorize: {
         Args: {
           requested_permission: string;
