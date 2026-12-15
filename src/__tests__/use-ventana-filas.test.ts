@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { calcularVentana } from "@/hooks/use-ventana-filas";
+import { altoEstimadoPara, ALTO_FILA_ESTIMADO, calcularVentana } from "@/hooks/use-ventana-filas";
 
 const filas = (n: number, alto = 40) => Array.from({ length: n }, () => alto);
 
@@ -51,5 +51,15 @@ describe("calcularVentana", () => {
     expect(v.desde).toBe(0);
     expect(v.hasta).toBe(1);
     expect(v.altoAbajo).toBe(9 * 40);
+  });
+});
+
+describe("altoEstimadoPara", () => {
+  it("sin filas medidas usa el alto por defecto", () => {
+    expect(altoEstimadoPara([])).toBe(ALTO_FILA_ESTIMADO);
+  });
+
+  it("con filas medidas usa su promedio, no el valor fijo", () => {
+    expect(altoEstimadoPara([60, 80, 100])).toBe(80);
   });
 });

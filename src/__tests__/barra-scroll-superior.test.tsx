@@ -62,4 +62,26 @@ describe("BarraScrollSuperior", () => {
     expect(tabla.scrollLeft).toBe(300);
     restaurar();
   });
+
+  it("no reescribe la tabla por una diferencia menor a 1 px (evita el rebote táctil)", () => {
+    const { restaurar } = montar(2000, 800);
+    const barra = screen.getByTestId("barra-scroll-superior");
+    const tabla = screen.getByTestId("tabla");
+    let escrituras = 0;
+    let valor = 300;
+    Object.defineProperty(tabla, "scrollLeft", {
+      configurable: true,
+      get: () => valor,
+      set: (v: number) => {
+        escrituras++;
+        valor = v;
+      },
+    });
+    act(() => {
+      barra.scrollLeft = 300.4;
+      barra.dispatchEvent(new Event("scroll"));
+    });
+    expect(escrituras).toBe(0);
+    restaurar();
+  });
 });

@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useModulos } from "@/hooks/use-modulos";
 import Image from "next/image";
 import { Archive, ChevronRight, Layers, Package, Pencil, Plus } from "lucide-react";
-import { BarraScrollSuperior } from "@/components/ui/barra-scroll-superior";
+// PRUEBA TEMPORAL (quitar la barra espejo): import { BarraScrollSuperior } from "@/components/ui/barra-scroll-superior";
 import { BotonEliminarLigero } from "@/components/ui/boton-eliminar";
 import { getInitials } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -309,8 +309,11 @@ export const ProductsTable = memo(function ProductsTable({
           </div>
           )}
           {esTabla && (
-          <BarraScrollSuperior className="hidden md:block">
-            <Table className="@max-3xl:[&_td]:px-1 @max-3xl:[&_th]:px-1">
+          <div className="hidden md:block">
+            <Table
+              containerClassName="overscroll-contain"
+              className="@max-3xl:[&_td]:px-1 @max-3xl:[&_th]:px-1"
+            >
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-8 pr-0">
@@ -750,7 +753,7 @@ export const ProductsTable = memo(function ProductsTable({
                 )}
               </TableBody>
             </Table>
-          </BarraScrollSuperior>
+          </div>
           )}
           </>
         )}

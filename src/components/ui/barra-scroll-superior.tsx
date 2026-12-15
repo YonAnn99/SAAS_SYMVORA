@@ -31,22 +31,17 @@ export function BarraScrollSuperior({
     )
     if (!envoltorio || !barra || !contenedor) return
 
-    // Bandera para que un lado no devuelva el eco al otro.
-    let origen: "barra" | "tabla" | null = null
-    const soltar = () => {
-      origen = null
-    }
+    // Solo se escribe el otro lado si de verdad difiere. Antes, una bandera
+    // que se limpiaba en el siguiente cuadro dejaba pasar el eco del otro
+    // lado: con el táctil (inercia, valores fraccionales) las dos barras se
+    // corregían una a la otra y la tabla vibraba al desplazarse de lado.
     const deBarra = () => {
-      if (origen === "tabla") return
-      origen = "barra"
+      if (Math.abs(contenedor.scrollLeft - barra.scrollLeft) < 1) return
       contenedor.scrollLeft = barra.scrollLeft
-      requestAnimationFrame(soltar)
     }
     const deTabla = () => {
-      if (origen === "barra") return
-      origen = "tabla"
+      if (Math.abs(barra.scrollLeft - contenedor.scrollLeft) < 1) return
       barra.scrollLeft = contenedor.scrollLeft
-      requestAnimationFrame(soltar)
     }
     const medir = () => {
       setAncho(contenedor.scrollWidth)

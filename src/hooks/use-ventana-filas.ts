@@ -60,6 +60,19 @@ export function calcularVentana(
   return { desde, hasta, altoArriba, altoAbajo };
 }
 
+/**
+ * Alto que se supone de una fila NO medida todavía: el promedio de las ya
+ * medidas. Con 41 px fijos, las filas reales (nombre en dos líneas, foto,
+ * variantes desplegadas) quedaban más altas de lo supuesto; al medirlas, los
+ * espaciadores cambiaban de golpe y la lista saltaba durante el scroll táctil.
+ */
+export function altoEstimadoPara(medidos: readonly number[]): number {
+  if (medidos.length === 0) return ALTO_FILA_ESTIMADO;
+  let suma = 0;
+  for (const alto of medidos) suma += alto;
+  return suma / medidos.length;
+}
+
 function iguales(a: Ventana, b: Ventana) {
   return (
     a.desde === b.desde &&
@@ -109,7 +122,8 @@ export function useVentanaFilas(ids: readonly string[], activo = true) {
       if (!forzar && ultimoTop.current !== null && Math.abs(top - ultimoTop.current) < 1) return;
       ultimoTop.current = top;
       const lista = idsRef.current;
-      const altosLista = lista.map((id) => altos.current.get(id) ?? ALTO_FILA_ESTIMADO);
+      const estimado = altoEstimadoPara([...altos.current.values()]);
+      const altosLista = lista.map((id) => altos.current.get(id) ?? estimado);
       const siguiente = calcularVentana(altosLista, top, top + window.innerHeight);
       setVentana((previa) => (iguales(previa, siguiente) ? previa : siguiente));
     },
