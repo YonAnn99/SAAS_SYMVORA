@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NOVEDADES, novedadesPara, portadaDeNovedad, type Novedad } from "@/lib/novedades";
+import { NOVEDADES, novedadVigente, novedadesPara, portadaDeNovedad, type Novedad } from "@/lib/novedades";
 
 const ahora = new Date("2026-11-28T15:00:00Z");
 const todo = () => true;
@@ -56,7 +56,7 @@ describe("novedades con imágenes", () => {
   });
 
   it("una novedad sin plan sigue visible para todos los niveles", () => {
-    const sin: Novedad = NOVEDADES.find((n) => n.plan === undefined) as Novedad;
+    const sin: Novedad = NOVEDADES.find((n) => n.plan === undefined && novedadVigente(n, ahora)) as Novedad;
     expect(novedadesPara(ahora, todo, () => false).map((n) => n.id)).toContain(sin.id);
   });
 });

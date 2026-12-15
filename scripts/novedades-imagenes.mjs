@@ -20,6 +20,7 @@ mkdirSync(SALIDA, { recursive: true });
 const TRABAJOS = [
   { entrada: "pedidos-v2.png", salida: "pedidos-v2-portada.webp", ancho: 960 },
   { entrada: "ticket-personalizable.png", salida: "ticket-personalizable-portada.webp", ancho: 960 },
+  { entrada: "variantes-categorias.png", salida: "variantes-categorias-portada.webp", ancho: 960 },
   { entrada: "pedidos-v2-detalle.png", salida: "pedidos-v2-detalle.webp", ancho: 1280 },
   { entrada: "ticket-personalizable-detalle.png", salida: "ticket-personalizable-detalle.webp", ancho: 1280 },
 ];

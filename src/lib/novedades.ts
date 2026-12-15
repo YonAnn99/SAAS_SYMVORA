@@ -55,6 +55,24 @@ export interface Novedad {
 
 export const NOVEDADES: readonly Novedad[] = [
   {
+    // Más reciente primero: el panel lista en este orden. Aviso en la campana: migración 180.
+    id: "variantes-categorias",
+    href: "/products",
+    permiso: "inventory.view",
+    tipo: "funcion",
+    portada: "/novedades/variantes-categorias-portada.webp",
+    desde: "2026-12-15",
+    hasta: "2027-01-10",
+    titulo: "Variantes y subcategorías, más fácil",
+    texto: "Crea productos con variantes desde un solo formulario y organiza tu catálogo con categorías y subcategorías.",
+    puntos: [
+      "Agrega variantes al crear el producto, cada una con su precio, stock y código.",
+      "Organiza tus categorías y subcategorías desde la pestaña Categorías.",
+      "Tus clientes filtran el catálogo en línea por categoría y subcategoría.",
+    ],
+    boton: "Ver productos",
+  },
+  {
     // Más reciente primero: el panel lista en este orden.
     id: "pedidos-v2",
     href: "/orders",

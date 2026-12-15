@@ -4239,6 +4239,16 @@
       "feature": "New feature",
       "improvement": "Improvement"
     },
+    "variantes-categorias": {
+      "title": "Variants and subcategories, made easier",
+      "text": "Create products with variants from a single form and organize your catalog with categories and subcategories.",
+      "points": {
+        "0": "Add variants when you create the product, each with its own price, stock and code.",
+        "1": "Organize your categories and subcategories from the Categories tab.",
+        "2": "Your customers filter the online catalog by category and subcategory."
+      },
+      "button": "View products"
+    },
     "pedidos-v2": {
       "title": "Orders: your own statuses, separate payment and tracking",
       "text": "Your catalog orders now follow your flow: create your statuses, accept, charge when paid and let the customer know.",

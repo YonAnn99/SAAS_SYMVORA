@@ -4239,6 +4239,16 @@
       "feature": "Nueva función",
       "improvement": "Mejora"
     },
+    "variantes-categorias": {
+      "title": "Variantes y subcategorías, más fácil",
+      "text": "Crea productos con variantes desde un solo formulario y organiza tu catálogo con categorías y subcategorías.",
+      "points": {
+        "0": "Agrega variantes al crear el producto, cada una con su precio, stock y código.",
+        "1": "Organiza tus categorías y subcategorías desde la pestaña Categorías.",
+        "2": "Tus clientes filtran el catálogo en línea por categoría y subcategoría."
+      },
+      "button": "Ver productos"
+    },
     "pedidos-v2": {
       "title": "Pedidos: estados propios, cobro aparte y seguimiento",
       "text": "Tus pedidos del catálogo ahora siguen tu flujo: crea tus estados, acepta, cobra cuando te paguen y avisa al cliente.",
