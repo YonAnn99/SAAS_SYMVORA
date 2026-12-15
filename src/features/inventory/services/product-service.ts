@@ -407,3 +407,19 @@ export async function subirImagenProducto(
   const { data } = supabase.storage.from("product-images").getPublicUrl(filePath);
   return data.publicUrl;
 }
+
+/**
+ * Stock actual del producto, leído justo antes de convertirlo en variantes (otra
+ * pestaña pudo vender o comprar). `null` si no se pudo leer.
+ */
+export async function leerStockProducto(tenantId: string, productoId: string): Promise<number | null> {
+  const supabase = createSupabaseBrowserClient();
+  const { data, error } = await supabase
+    .from("productos")
+    .select("stock_actual")
+    .eq("id", productoId)
+    .eq("tenant_id", tenantId)
+    .maybeSingle();
+  if (error || !data) return null;
+  return Number(data.stock_actual ?? 0);
+}

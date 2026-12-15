@@ -3,6 +3,7 @@ import {
   agregarValores,
   nuevaFila,
   problemaDeFilas,
+  puedeConvertirEnVariantes,
   sugerenciaDeVariantes,
   tarjetaDeFila,
   valoresDeTexto,
@@ -103,5 +104,32 @@ describe("problemaDeFilas", () => {
   it("lista correcta: null", () => {
     const filas = [nuevaFila("Vainilla", "450"), nuevaFila("Chocolate", "450")];
     expect(problemaDeFilas(filas, "Sabor")).toBeNull();
+  });
+});
+
+describe("puedeConvertirEnVariantes", () => {
+  const base = { permite_variantes: false, es_servicio: false, stock_actual: "0" };
+  it("un producto sin stock se puede convertir", () => {
+    expect(puedeConvertirEnVariantes(base)).toEqual({ ok: true });
+  });
+  it("texto vacío o nulo cuenta como sin stock", () => {
+    expect(puedeConvertirEnVariantes({ ...base, stock_actual: "" })).toEqual({ ok: true });
+    expect(puedeConvertirEnVariantes({ ...base, stock_actual: null })).toEqual({ ok: true });
+  });
+  it("stock negativo no bloquea", () => {
+    expect(puedeConvertirEnVariantes({ ...base, stock_actual: "-3" })).toEqual({ ok: true });
+  });
+  it("con stock positivo se bloquea y dice cuánto", () => {
+    expect(puedeConvertirEnVariantes({ ...base, stock_actual: "12.5" })).toEqual({
+      ok: false,
+      motivo: "con-stock",
+      stock: 12.5,
+    });
+  });
+  it("ya tiene variantes", () => {
+    expect(puedeConvertirEnVariantes({ ...base, permite_variantes: true })).toEqual({ ok: false, motivo: "ya-tiene" });
+  });
+  it("un servicio no se convierte", () => {
+    expect(puedeConvertirEnVariantes({ ...base, es_servicio: true })).toEqual({ ok: false, motivo: "servicio" });
   });
 });

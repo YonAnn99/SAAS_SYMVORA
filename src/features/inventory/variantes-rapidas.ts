@@ -124,3 +124,27 @@ export function problemaDeFilas(filas: FilaVariante[], tipo: string): ProblemaFi
   if (repetida >= 0) return { indice: repetida, mensaje: "Esta variante está repetida" };
   return null;
 }
+
+/** Lo que hace falta del producto para decidir si puede pasar a variantes desde «Editar». */
+export interface ProductoParaConvertir {
+  permite_variantes: boolean;
+  es_servicio?: boolean;
+  stock_actual: string | number | null | undefined;
+}
+
+export type ElegibilidadVariantes =
+  | { ok: true }
+  | { ok: false; motivo: "ya-tiene" | "servicio" | "con-stock"; stock?: number };
+
+/**
+ * ¿Puede un producto ya creado pasar a variantes desde «Editar»? Un producto con
+ * stock no se convierte: su stock quedaría sin venderse en el POS (el general nunca
+ * se vende si tiene variantes). Pura; se prueba sin navegador.
+ */
+export function puedeConvertirEnVariantes(producto: ProductoParaConvertir): ElegibilidadVariantes {
+  if (producto.permite_variantes) return { ok: false, motivo: "ya-tiene" };
+  if (producto.es_servicio) return { ok: false, motivo: "servicio" };
+  const stock = Number(producto.stock_actual ?? 0);
+  if (Number.isFinite(stock) && stock > 0) return { ok: false, motivo: "con-stock", stock };
+  return { ok: true };
+}

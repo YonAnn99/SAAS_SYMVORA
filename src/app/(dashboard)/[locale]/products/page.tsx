@@ -40,7 +40,7 @@ import { useVariants } from "@/features/inventory/hooks/use-variants";
 
 import type { ProductoOption, VarianteProducto } from "@/features/inventory/types/inventory.types";
 import type { Producto } from "@/features/inventory/types/inventory.types";
-import { crearProductoConVariantes, deleteProduct, type ProductInput } from "@/features/inventory/services/product-service";
+import { crearProductoConVariantes, deleteProduct, leerStockProducto, type ProductInput } from "@/features/inventory/services/product-service";
 import { baseSkuDe, inputDeTarjeta } from "@/features/inventory/tarjetas-variante";
 import { tarjetaDeFila, type FilaVariante } from "@/features/inventory/variantes-rapidas";
 
@@ -336,16 +336,64 @@ export default function ProductsPage() {
   // ajustes): pasa a la pestaña y le pide abrir su ventana de crear (el dialogo
   // y su hook viven alli). Solo se ofrece si la pestaña existe.
   const ofrecerVariante = showInventoryTabs && modulos.permite_variantes;
+  // Editar un producto único y pasarlo a variantes. Se revalida el stock (otra pestaña
+  // pudo vender); si tiene stock no se convierte. El producto se guarda con stock 0 y
+  // las existencias van en cada variante. Si no se crea ninguna variante, el producto
+  // ya existía, así que no se borra: solo se avisa.
+  const convertirEnVariantes = useCallback(
+    async (producto: ProductInput, filas: FilaVariante[], tipo: string, productoId: string): Promise<boolean> => {
+      if (!tenantId) return false;
+      const stockActual = await leerStockProducto(tenantId, productoId);
+      if (stockActual === null) {
+        toast.error(t("products.variants.createError"));
+        return false;
+      }
+      if (stockActual > 0) {
+        toast.error(t("products.quickVariants.blockedStock", { stock: stockActual }));
+        return false;
+      }
+      const guardado = await handleSave({ ...producto, stock_actual: 0 });
+      if (!guardado) return false;
+      const baseSku = baseSkuDe(producto.nombre.trim());
+      let creadas = 0;
+      const ok = await variantes.handleSaveMany(
+        filas.map((fila) =>
+          inputDeTarjeta(tarjetaDeFila(fila, tipo), {
+            productoId,
+            baseSku,
+            imagenUrl: null,
+            unidadProducto: producto.unidad_medida,
+          })
+        ),
+        () => {
+          creadas += 1;
+        }
+      );
+      await Promise.all([refetch(), variantes.refetch()]);
+      return ok || creadas > 0;
+    },
+    [tenantId, variantes, refetch, handleSave, t]
+  );
   // Lista rápida de «Crear producto»: el producto general y sus variantes, con los mismos pasos de
   // «Producto con variantes». Si no se crea ninguna variante, el general se borra (no tiene historial).
   const guardarProductoConVariantes = useCallback(
-    async (producto: ProductInput, filas: FilaVariante[], tipo: string): Promise<boolean> => {
+    async (
+      producto: ProductInput,
+      filas: FilaVariante[],
+      tipo: string,
+      productoExistenteId?: string
+    ): Promise<boolean> => {
       if (!tenantId) return false;
       const nombre = producto.nombre.trim();
-      const repetido = productosOpcion.find((p) => p.nombre.trim().toLowerCase() === nombre.toLowerCase());
+      const repetido = productosOpcion.find(
+        (p) => p.id !== productoExistenteId && p.nombre.trim().toLowerCase() === nombre.toLowerCase()
+      );
       if (repetido) {
         toast.error(t("products.variants.alreadyExists", { nombre: repetido.nombre }));
         return false;
+      }
+      if (productoExistenteId) {
+        return convertirEnVariantes(producto, filas, tipo, productoExistenteId);
       }
       let productoId: string;
       try {
@@ -385,7 +433,7 @@ export default function ProductsPage() {
       await Promise.all([refetch(), variantes.refetch()]);
       return ok || creadas > 0;
     },
-    [tenantId, productosOpcion, variantes, refetch, t]
+    [tenantId, productosOpcion, variantes, refetch, t, convertirEnVariantes]
   );
   const [pedidoCrear, setPedidoCrear] = useState<"lots" | "adjustments" | null>(null);
   const crearEnPestana = (pestana: "lots" | "adjustments") => {

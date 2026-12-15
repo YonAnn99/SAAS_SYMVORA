@@ -64,13 +64,15 @@ import {
   subirImagenProducto,
   type ProductInput,
 } from "../../services/product-service";
-import { generateNextBarcode, generateNextSku } from "../../services/product-service";
+import { generateNextBarcode, generateNextSku, leerStockProducto } from "../../services/product-service";
 import { BotonGenerarCodigo } from "../boton-generar-codigo";
 import { VariantesRapidasSeccion } from "./variantes-rapidas-seccion";
 import {
   agregarValores,
   problemaDeFilas,
+  puedeConvertirEnVariantes,
   sugerenciaDeVariantes,
+  type ElegibilidadVariantes,
   type FilaVariante,
   type ProblemaFilas,
 } from "../../variantes-rapidas";
@@ -102,7 +104,13 @@ interface ProductDialogProps {
   /** Módulo de variantes del negocio: ofrece la lista rápida al CREAR. */
   permiteVariantes?: boolean;
   /** Crea el producto general con sus variantes (lo arma la página). `true` si quedó guardado. */
-  onSaveConVariantes?: (producto: ProductInput, filas: FilaVariante[], tipo: string) => Promise<boolean>;
+  /** `productoExistenteId` va al EDITAR un producto único que pasa a variantes. */
+  onSaveConVariantes?: (
+    producto: ProductInput,
+    filas: FilaVariante[],
+    tipo: string,
+    productoExistenteId?: string
+  ) => Promise<boolean>;
 }
 
 export function ProductDialog({
@@ -219,14 +227,32 @@ export function ProductDialog({
   const [filasVariante, setFilasVariante] = useState<FilaVariante[]>([]);
   const [problemaFilas, setProblemaFilas] = useState<ProblemaFilas | null>(null);
   const [sugerenciaCerrada, setSugerenciaCerrada] = useState(false);
-  const variantesOn = permiteVariantes && !editingProduct && variantesActivo;
+  // Stock total del producto al editar (null = todavía no llega; se guarda con su id para no mezclarlo).
+  const [stockLeido, setStockLeido] = useState<{ id: string; total: number } | null>(null);
+  const stockTotal = editingProduct && stockLeido?.id === editingProduct.id ? stockLeido.total : null;
+  // Al editar, un producto único puede pasar a variantes si no tiene stock (ver puedeConvertirEnVariantes).
+  // El stock que cuenta es el TOTAL del producto (el mismo que revisa el guardado), no el de la
+  // sucursal que muestra la tabla. Se lee al abrir «Editar»; mientras llega, la sección no decide.
+  const cargandoStock = Boolean(editingProduct) && permiteVariantes && stockTotal === null;
+  const elegibilidad: ElegibilidadVariantes = editingProduct
+    ? puedeConvertirEnVariantes({
+        permite_variantes: editingProduct.permite_variantes,
+        es_servicio: editingProduct.es_servicio,
+        stock_actual: stockTotal ?? 0,
+      })
+    : { ok: true };
+  const elegible = elegibilidad.ok && !cargandoStock;
+  const bloqueadoPorStock = !cargandoStock && "motivo" in elegibilidad && elegibilidad.motivo === "con-stock";
+  const mostrarSeccionVariantes =
+    permiteVariantes && (!editingProduct || (!cargandoStock && (elegibilidad.ok || bloqueadoPorStock)));
+  const variantesOn = permiteVariantes && variantesActivo && elegible;
   // Sugerencia por el nombre (bebida, proteína, ropa): se ofrece, nunca se activa sola.
   const sugerencia = useMemo(
     () =>
-      permiteVariantes && !editingProduct && !variantesActivo && !sugerenciaCerrada
+      permiteVariantes && elegible && !variantesActivo && !sugerenciaCerrada
         ? sugerenciaDeVariantes(formData.nombre, formData.categoria)
         : null,
-    [permiteVariantes, editingProduct, variantesActivo, sugerenciaCerrada, formData.nombre, formData.categoria]
+    [permiteVariantes, elegible, variantesActivo, sugerenciaCerrada, formData.nombre, formData.categoria]
   );
   const aceptarSugerencia = () => {
     if (!sugerencia) return;
@@ -255,6 +281,19 @@ export function ProductDialog({
   };
 
   // Al crear se confirma deslizando, con sonido: se deja descargado al abrir.
+  // Al editar, lee el stock total del producto para decidir si puede pasar a variantes.
+  useEffect(() => {
+    if (!open || !editingProduct || !permiteVariantes || !tenantId) return;
+    let vigente = true;
+    const productoId = editingProduct.id;
+    void leerStockProducto(tenantId, productoId).then((total) => {
+      if (vigente && total !== null) setStockLeido({ id: productoId, total });
+    });
+    return () => {
+      vigente = false;
+    };
+  }, [open, editingProduct, permiteVariantes, tenantId]);
+
   useEffect(() => {
     if (open && !editingProduct) precargarSonido(SONIDO_ALTA);
   }, [open, editingProduct]);
@@ -468,7 +507,7 @@ export function ProductDialog({
     };
     const guardado =
       variantesOn && onSaveConVariantes
-        ? await onSaveConVariantes(entrada, filasVariante, tipoVariante)
+        ? await onSaveConVariantes(entrada, filasVariante, tipoVariante, editingProduct?.id)
         : await onSave(entrada);
 
     // Guardado: se borran de Storage las fotos que el producto ya no usa. No guardado: las recien subidas.
@@ -654,6 +693,7 @@ export function ProductDialog({
           </AccordionItem>
           <AccordionItem title={t("products.form.secPrice")} index={1} resumen={resumenPrecio}>
             <div className="space-y-4 pt-1">
+            {variantesOn && <p className="text-[11px] text-muted-foreground">{t("products.quickVariants.perVariantNote")}</p>}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <Label className="text-xs">{t("products.form.salePrice")}{porU(formData.unidad_medida)} *</Label>
@@ -914,12 +954,17 @@ export function ProductDialog({
           )}
             </div>
           </AccordionItem>
-          {permiteVariantes && !editingProduct && (
+          {mostrarSeccionVariantes && (
             <AccordionItem
               title={t("products.quickVariants.title")}
               index={5}
-              resumen={variantesActivo ? t("products.quickVariants.count", { n: filasVariante.length }) : t("products.quickVariants.closedNone")}
+              resumen={bloqueadoPorStock ? t("products.quickVariants.blockedShort") : variantesActivo ? t("products.quickVariants.count", { n: filasVariante.length }) : t("products.quickVariants.closedNone")}
             >
+              {bloqueadoPorStock ? (
+                <p className="pt-1 text-xs text-muted-foreground">
+                  {t("products.quickVariants.blockedStock", { stock: stockTotal ?? 0 })}
+                </p>
+              ) : (
               <div className="pt-1">
                 <VariantesRapidasSeccion
                   activo={variantesActivo}
@@ -935,6 +980,7 @@ export function ProductDialog({
                   problema={problemaFilas}
                 />
               </div>
+              )}
             </AccordionItem>
           )}
         </Accordion>

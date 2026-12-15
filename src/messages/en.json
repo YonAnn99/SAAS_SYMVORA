@@ -371,6 +371,8 @@
   },
   "products": {
     "quickVariants": {
+      "blockedShort": "Has stock",
+      "blockedStock": "This product has {stock} in stock. Set its stock to 0 before turning it into variants.",
       "title": "Variants (optional)",
       "switch": "This product has variants",
       "switchHint": "For example, flavors or sizes. Each variant has its own price and stock.",
