@@ -66,6 +66,14 @@ import {
 } from "../../services/product-service";
 import { generateNextBarcode, generateNextSku } from "../../services/product-service";
 import { BotonGenerarCodigo } from "../boton-generar-codigo";
+import { VariantesRapidasSeccion } from "./variantes-rapidas-seccion";
+import {
+  agregarValores,
+  problemaDeFilas,
+  sugerenciaDeVariantes,
+  type FilaVariante,
+  type ProblemaFilas,
+} from "../../variantes-rapidas";
 
 /** En que seccion del formulario vive cada campo (para abrirla si falta). */
 const SECCION_DE_CAMPO: Record<string, number> = {
@@ -91,6 +99,10 @@ interface ProductDialogProps {
   tenantId: string;
   /** Categorias que ya usan los productos (para el desplegable). */
   categorias?: string[];
+  /** Módulo de variantes del negocio: ofrece la lista rápida al CREAR. */
+  permiteVariantes?: boolean;
+  /** Crea el producto general con sus variantes (lo arma la página). `true` si quedó guardado. */
+  onSaveConVariantes?: (producto: ProductInput, filas: FilaVariante[], tipo: string) => Promise<boolean>;
 }
 
 export function ProductDialog({
@@ -101,6 +113,8 @@ export function ProductDialog({
   onSave,
   tenantId,
   categorias = [],
+  permiteVariantes = false,
+  onSaveConVariantes,
 }: ProductDialogProps) {
   const { formatear } = useMoneda();
   const t = useTranslations();
@@ -199,6 +213,28 @@ export function ProductDialog({
 
   // Seccion abierta (0 = Datos del producto). Siempre se empieza por ahi.
   const [seccion, setSeccion] = useState(0);
+  // Variantes en la ventana (solo al crear y con el módulo de variantes encendido).
+  const [variantesActivo, setVariantesActivo] = useState(false);
+  const [tipoVariante, setTipoVariante] = useState("Sabor");
+  const [filasVariante, setFilasVariante] = useState<FilaVariante[]>([]);
+  const [problemaFilas, setProblemaFilas] = useState<ProblemaFilas | null>(null);
+  const [sugerenciaCerrada, setSugerenciaCerrada] = useState(false);
+  const variantesOn = permiteVariantes && !editingProduct && variantesActivo;
+  // Sugerencia por el nombre (bebida, proteína, ropa): se ofrece, nunca se activa sola.
+  const sugerencia = useMemo(
+    () =>
+      permiteVariantes && !editingProduct && !variantesActivo && !sugerenciaCerrada
+        ? sugerenciaDeVariantes(formData.nombre, formData.categoria)
+        : null,
+    [permiteVariantes, editingProduct, variantesActivo, sugerenciaCerrada, formData.nombre, formData.categoria]
+  );
+  const aceptarSugerencia = () => {
+    if (!sugerencia) return;
+    setVariantesActivo(true);
+    setTipoVariante(sugerencia.tipo);
+    setFilasVariante(agregarValores([], sugerencia.valores.join(", "), formData.precio_venta));
+    setProblemaFilas(null);
+  };
 
   const handleOpenChange = (next: boolean) => {
     if (!next) {
@@ -209,6 +245,11 @@ export function ProductDialog({
       setImagenPrincipalUrl(null);
       setFotosExtra([]);
       setAutoBarcode(true);
+      setVariantesActivo(false);
+      setFilasVariante([]);
+      setProblemaFilas(null);
+      setSugerenciaCerrada(false);
+      setTipoVariante("Sabor");
     }
     onOpenChange(next);
   };
@@ -222,6 +263,10 @@ export function ProductDialog({
     if (!open) return;
     const timeout = window.setTimeout(() => {
       syncFromEditing(editingProduct);
+      setVariantesActivo(false);
+      setFilasVariante([]);
+      setProblemaFilas(null);
+      setSugerenciaCerrada(false);
       if (!editingProduct) {
         setAutoBarcode(true);
         generateCodes();
@@ -320,10 +365,19 @@ export function ProductDialog({
     // Precio VACIO no es precio 0: antes se guardaba en 0 sin avisar, y con el
     // precio dentro de una seccion cerrada es facil pasarlo por alto. Un 0
     // escrito a proposito (regalo, promocion) sigue valiendo.
-    if (formData.nombre.trim() && formData.precio_venta.trim() === "") {
+    // Con variantes, el precio del producto general no se usa: cada variante lleva el suyo.
+    if (!variantesOn && formData.nombre.trim() && formData.precio_venta.trim() === "") {
       toast.error(t("products.form.enterPrice"));
       setSeccion(SECCION_DE_CAMPO.precio_venta);
       return false;
+    }
+    if (variantesOn) {
+      const problema = problemaDeFilas(filasVariante, tipoVariante);
+      if (problema) {
+        setProblemaFilas(problema);
+        toast.error(problema.mensaje);
+        return false;
+      }
     }
     const parsed = productSchema.safeParse({
       ...formData,
@@ -393,7 +447,7 @@ export function ProductDialog({
     // La columna solo se manda si el negocio usa fotos adicionales o las tenia: un guardado normal no la toca.
     const mandarExtras = galeria.imagenes_extra.length > 0 || (editingProduct?.imagenes_extra?.length ?? 0) > 0;
 
-    const guardado = await onSave({
+    const entrada: ProductInput = {
       nombre: formData.nombre,
       descripcion: formData.descripcion || null,
       codigo_barras: formData.codigo_barras || null,
@@ -411,7 +465,11 @@ export function ProductDialog({
       permite_variantes: formData.permite_variantes,
       imagen_url,
       ...(mandarExtras ? { imagenes_extra: galeria.imagenes_extra } : {}),
-    });
+    };
+    const guardado =
+      variantesOn && onSaveConVariantes
+        ? await onSaveConVariantes(entrada, filasVariante, tipoVariante)
+        : await onSave(entrada);
 
     // Guardado: se borran de Storage las fotos que el producto ya no usa. No guardado: las recien subidas.
     if (guardado) {
@@ -513,6 +571,19 @@ export function ProductDialog({
         <Accordion variante="panel" activeIndex={seccion} onActiveIndexChange={setSeccion}>
           <AccordionItem title={t("products.form.secData")} index={0} resumen={resumenDatos}>
             <div className="space-y-4 pt-1">
+            {sugerencia && (
+              <div className="rounded-md border border-border bg-muted/40 p-2.5 space-y-2">
+                <p className="text-xs">{t(`products.quickVariants.suggest.${sugerencia.motivo}`)}</p>
+                <div className="flex flex-wrap gap-2">
+                  <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={aceptarSugerencia}>
+                    {t(`products.quickVariants.accept.${sugerencia.motivo}`, { valores: sugerencia.valores.join(" · ") })}
+                  </Button>
+                  <Button type="button" variant="ghost" size="sm" className="h-7 text-xs" onClick={() => setSugerenciaCerrada(true)}>
+                    {t("products.quickVariants.dismiss")}
+                  </Button>
+                </div>
+              </div>
+            )}
           <div className="space-y-1.5">
             <Label className="text-xs">{t("products.form.name")} *</Label>
             <Input
@@ -641,6 +712,7 @@ export function ProductDialog({
           </AccordionItem>
           <AccordionItem title={t("products.form.secInventory")} index={2} resumen={resumenInventario}>
             <div className="space-y-4 pt-1">
+            {variantesOn && <p className="text-[11px] text-muted-foreground">{t("products.quickVariants.perVariantNote")}</p>}
           {/* En un servicio los campos de stock DESAPARECEN, no se deshabilitan:
               dejarlos en gris seguiría sugiriendo que importan, y no importan —
               la venta de un servicio ya no descuenta existencias. */}
@@ -735,6 +807,7 @@ export function ProductDialog({
           </AccordionItem>
           <AccordionItem title={t("products.form.secCodes")} index={3} resumen={resumenCodigos}>
             <div className="space-y-4 pt-1">
+            {variantesOn && <p className="text-[11px] text-muted-foreground">{t("products.quickVariants.perVariantNote")}</p>}
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
@@ -841,6 +914,29 @@ export function ProductDialog({
           )}
             </div>
           </AccordionItem>
+          {permiteVariantes && !editingProduct && (
+            <AccordionItem
+              title={t("products.quickVariants.title")}
+              index={5}
+              resumen={variantesActivo ? t("products.quickVariants.count", { n: filasVariante.length }) : t("products.quickVariants.closedNone")}
+            >
+              <div className="pt-1">
+                <VariantesRapidasSeccion
+                  activo={variantesActivo}
+                  onActivoChange={setVariantesActivo}
+                  tipo={tipoVariante}
+                  onTipoChange={setTipoVariante}
+                  filas={filasVariante}
+                  onFilasChange={(nuevas) => {
+                    setFilasVariante(nuevas);
+                    setProblemaFilas(null);
+                  }}
+                  precioBase={formData.precio_venta}
+                  problema={problemaFilas}
+                />
+              </div>
+            </AccordionItem>
+          )}
         </Accordion>
         {editingProduct ? (
           <DialogFooter>

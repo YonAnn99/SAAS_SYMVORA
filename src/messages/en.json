@@ -370,6 +370,36 @@
     "paymentMethods": "Payment methods"
   },
   "products": {
+    "quickVariants": {
+      "title": "Variants (optional)",
+      "switch": "This product has variants",
+      "switchHint": "For example, flavors or sizes. Each variant has its own price and stock.",
+      "type": "Variant type",
+      "entry": "Type the variants separated by commas",
+      "entryPlaceholder": "E.g. vanilla, chocolate, cookies",
+      "add": "Add",
+      "suggestions": "Suggestions:",
+      "empty": "No variants yet. Type them above or tap a suggestion.",
+      "count": "{n} variants",
+      "closedNone": "No variants",
+      "colValue": "Variant",
+      "colPrice": "Price",
+      "colStock": "Stock",
+      "colCode": "Barcode (optional)",
+      "remove": "Remove variant",
+      "perVariantNote": "With variants, stock and barcode are entered for each variant.",
+      "dismiss": "No, thanks",
+      "suggest": {
+        "bebida": "This looks like a drink: do you sell it in several sizes?",
+        "proteina": "This looks like a protein: do you sell it in several flavors?",
+        "ropa": "This looks like clothing: do you sell it in several sizes?"
+      },
+      "accept": {
+        "bebida": "Add sizes ({valores})",
+        "proteina": "Add flavors ({valores})",
+        "ropa": "Add sizes ({valores})"
+      }
+    },
     "title": "Products",
     "addProduct": "Add product",
     "editProduct": "Edit product",

@@ -40,6 +40,9 @@ import { useVariants } from "@/features/inventory/hooks/use-variants";
 
 import type { ProductoOption, VarianteProducto } from "@/features/inventory/types/inventory.types";
 import type { Producto } from "@/features/inventory/types/inventory.types";
+import { crearProductoConVariantes, deleteProduct, type ProductInput } from "@/features/inventory/services/product-service";
+import { baseSkuDe, inputDeTarjeta } from "@/features/inventory/tarjetas-variante";
+import { tarjetaDeFila, type FilaVariante } from "@/features/inventory/variantes-rapidas";
 
 // Ventanas y pestañas que no se ven al entrar: cada una en su propio archivo
 // JS, que el navegador baja despues de pintar el catalogo (plan de rendimiento,
@@ -333,6 +336,57 @@ export default function ProductsPage() {
   // ajustes): pasa a la pestaña y le pide abrir su ventana de crear (el dialogo
   // y su hook viven alli). Solo se ofrece si la pestaña existe.
   const ofrecerVariante = showInventoryTabs && modulos.permite_variantes;
+  // Lista rápida de «Crear producto»: el producto general y sus variantes, con los mismos pasos de
+  // «Producto con variantes». Si no se crea ninguna variante, el general se borra (no tiene historial).
+  const guardarProductoConVariantes = useCallback(
+    async (producto: ProductInput, filas: FilaVariante[], tipo: string): Promise<boolean> => {
+      if (!tenantId) return false;
+      const nombre = producto.nombre.trim();
+      const repetido = productosOpcion.find((p) => p.nombre.trim().toLowerCase() === nombre.toLowerCase());
+      if (repetido) {
+        toast.error(t("products.variants.alreadyExists", { nombre: repetido.nombre }));
+        return false;
+      }
+      let productoId: string;
+      try {
+        productoId = await crearProductoConVariantes(tenantId, {
+          nombre,
+          unidad_medida: producto.unidad_medida,
+          categoria: producto.categoria ?? null,
+          permite_lotes: producto.permite_lotes,
+          descripcion: producto.descripcion ?? null,
+          imagen_url: producto.imagen_url ?? null,
+        });
+      } catch {
+        toast.error(t("products.variants.createError"));
+        return false;
+      }
+      const baseSku = baseSkuDe(nombre);
+      let creadas = 0;
+      const ok = await variantes.handleSaveMany(
+        filas.map((fila) =>
+          inputDeTarjeta(tarjetaDeFila(fila, tipo), {
+            productoId,
+            baseSku,
+            imagenUrl: null,
+            unidadProducto: producto.unidad_medida,
+          })
+        ),
+        () => {
+          creadas += 1;
+        }
+      );
+      if (creadas === 0) {
+        await deleteProduct(productoId).catch(() => undefined);
+        void refetch();
+        return false;
+      }
+      // Si faltaron algunas, handleSaveMany ya dijo cuáles: se agregan con «+ Agregar variante».
+      await Promise.all([refetch(), variantes.refetch()]);
+      return ok || creadas > 0;
+    },
+    [tenantId, productosOpcion, variantes, refetch, t]
+  );
   const [pedidoCrear, setPedidoCrear] = useState<"lots" | "adjustments" | null>(null);
   const crearEnPestana = (pestana: "lots" | "adjustments") => {
     setActiveTab(pestana);
@@ -764,6 +818,8 @@ export default function ProductsPage() {
         onSave={handleSave}
         tenantId={tenantId ?? ""}
         categorias={categories}
+        permiteVariantes={ofrecerVariante}
+        onSaveConVariantes={guardarProductoConVariantes}
       />
 
       {/* Imprimir etiquetas con codigo de barras (de los marcados o buscando). */}

@@ -370,6 +370,36 @@
     "paymentMethods": "Métodos de pago"
   },
   "products": {
+    "quickVariants": {
+      "title": "Variantes (opcional)",
+      "switch": "Este producto tiene variantes",
+      "switchHint": "Por ejemplo, sabores o presentaciones. Cada variante tiene su precio y stock.",
+      "type": "Tipo de variante",
+      "entry": "Escribe las variantes separadas por coma",
+      "entryPlaceholder": "Ej. vainilla, chocolate, galleta",
+      "add": "Agregar",
+      "suggestions": "Sugerencias:",
+      "empty": "Aún no hay variantes. Escríbelas arriba o toca una sugerencia.",
+      "count": "{n} variantes",
+      "closedNone": "Sin variantes",
+      "colValue": "Variante",
+      "colPrice": "Precio",
+      "colStock": "Stock",
+      "colCode": "Código de barras (opcional)",
+      "remove": "Quitar variante",
+      "perVariantNote": "Con variantes, el stock y el código se capturan en cada variante.",
+      "dismiss": "No, gracias",
+      "suggest": {
+        "bebida": "Parece una bebida: ¿la vendes en varias presentaciones?",
+        "proteina": "Parece una proteína: ¿la vendes en varios sabores?",
+        "ropa": "Parece ropa: ¿la vendes en varias tallas?"
+      },
+      "accept": {
+        "bebida": "Agregar presentaciones ({valores})",
+        "proteina": "Agregar sabores ({valores})",
+        "ropa": "Agregar tallas ({valores})"
+      }
+    },
     "title": "Productos",
     "addProduct": "Agregar producto",
     "editProduct": "Editar producto",

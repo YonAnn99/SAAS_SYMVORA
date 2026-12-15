@@ -203,12 +203,15 @@ export async function crearProductoConVariantes(
     es_servicio?: boolean;
     /** Lotes y caducidad: se registran por producto en la pestaña Lotes. */
     permite_lotes?: boolean;
+    /** Descripción y foto del producto general (la lista rápida de «Crear producto» las captura). */
+    descripcion?: string | null;
+    imagen_url?: string | null;
   }
 ): Promise<string> {
   const sku = await generateNextSku(tenantId).catch(() => null);
   return createProduct(tenantId, {
     nombre: datos.nombre,
-    descripcion: null,
+    descripcion: datos.descripcion ?? null,
     codigo_barras: null,
     sku,
     unidad_medida: datos.unidad_medida,
@@ -220,7 +223,7 @@ export async function crearProductoConVariantes(
     categoria: datos.categoria,
     permite_lotes: Boolean(datos.permite_lotes),
     permite_variantes: true,
-    imagen_url: null,
+    imagen_url: datos.imagen_url ?? null,
   });
 }
 
