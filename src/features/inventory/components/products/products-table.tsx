@@ -311,7 +311,7 @@ export const ProductsTable = memo(function ProductsTable({
           {esTabla && (
           <div className="hidden md:block">
             <Table
-              containerClassName="overscroll-contain"
+              containerClassName="overscroll-x-contain"
               className="@max-3xl:[&_td]:px-1 @max-3xl:[&_th]:px-1"
             >
               <TableHeader>
