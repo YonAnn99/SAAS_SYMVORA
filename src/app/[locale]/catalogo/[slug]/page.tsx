@@ -4,6 +4,7 @@ import { Store } from "lucide-react";
 import { obtenerCatalogoPublico } from "@/features/catalogo/catalogo-publico.server";
 import { CatalogoVista } from "@/features/catalogo/components/catalogo-vista";
 import { urlCatalogo } from "@/features/catalogo/slug";
+import { iconosDeEnlace } from "@/features/catalogo/icono-enlace";
 
 /**
  * Catálogo en línea de un negocio (migración 124). Público, en www y sin
@@ -32,6 +33,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const descripcion =
     encabezado.mensaje ??
     `Consulta los productos de ${encabezado.negocio} y haz tu pedido por WhatsApp.`;
+  const iconos = iconosDeEnlace(encabezado, encabezado.slug ?? slug, process.env.NEXT_PUBLIC_SUPABASE_URL ?? "");
   const imagen = encabezado.logo_url ?? pagina.productos.find((p) => p.imagen_url)?.imagen_url ?? undefined;
   return {
     title: titulo,
@@ -46,6 +48,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     },
     // Lo publica el negocio para que lo encuentren: se puede indexar.
     robots: { index: true, follow: true },
+    // Premium (176): el logo del negocio sustituye a la «S» de Symvora al compartir.
+    ...(iconos ? { icons: iconos } : {}),
   };
 }
 

@@ -26,6 +26,8 @@ export const TIMEOUTS = {
   sms: 5_000,
   /** Turnstile (Cloudflare): verificar el captcha del registro con QR; sin respuesta, no hay alta. */
   turnstile: 5_000,
+  /** Logo del negocio para el ícono del enlace del catálogo (Storage público): sin respuesta, se usa el ícono de Symvora. */
+  logoCatalogo: 5_000,
   /** Google Wallet (OAuth y walletobjects): actualizar un pase nunca debe frenar nada. */
   googleWallet: 6_000,
   /**

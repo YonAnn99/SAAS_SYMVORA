@@ -11,6 +11,8 @@ export interface CatalogoEncabezado {
   activo?: boolean;
   negocio: string;
   logo_url: string | null;
+  /** Premium (migración 176): el logo sirve de ícono del enlace. Ausente = no. */
+  logo_en_enlace?: boolean;
   color: string | null;
   /** Imagen del encabezado (125). Ausente en la respuesta de la 124. */
   portada_url?: string | null;
