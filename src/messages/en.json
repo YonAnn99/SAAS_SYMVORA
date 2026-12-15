@@ -766,8 +766,8 @@
     "categorias": {
       "title": "Categories and subcategories",
       "intro": "Organize your catalog. Deleting a category does not delete its products: they are left without a category.",
-      "newPlaceholder": "New category (e.g. NISSAN)",
-      "newSubPlaceholder": "New subcategory (e.g. VERSA)",
+      "newPlaceholder": "New category",
+      "newSubPlaceholder": "New subcategory",
       "addRoot": "Add category",
       "addSub": "Add subcategory",
       "rename": "Rename",

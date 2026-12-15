@@ -30,7 +30,7 @@ import { FormularioPedido } from "./formulario-pedido";
 import { SelectorDisposicion } from "./selector-disposicion";
 import { BotonFiltros, HojaFiltros } from "./filtros-catalogo";
 import { Hoja } from "./hoja";
-import { codificarCategorias } from "../categorias-filtro";
+import { claveFiltro, codificarCategorias, etiquetaFiltro, type FiltroCategoria } from "../categorias-filtro";
 import {
   clasesContenedor,
   claveDisposicion,
@@ -79,7 +79,7 @@ const suscribirNada = () => () => {};
 /** Búsqueda y "Cargar más": la API pública o, en la vista previa, el RPC del equipo. */
 export type FuenteCatalogo = (
   busqueda: string,
-  categorias: string[],
+  categorias: FiltroCategoria[],
   offset: number,
   signal: AbortSignal
 ) => Promise<CatalogoPagina | { error: string }>;
@@ -141,7 +141,7 @@ export function CatalogoVista({
   const [productos, setProductos] = useState(paginaInicial.productos);
   const [total, setTotal] = useState(paginaInicial.total);
   const [busqueda, setBusqueda] = useState(busquedaInicial ?? "");
-  const [categoriasElegidas, setCategoriasElegidas] = useState<string[]>([]);
+  const [categoriasElegidas, setCategoriasElegidas] = useState<FiltroCategoria[]>([]);
   const [filtrosAbiertos, setFiltrosAbiertos] = useState(false);
   const [cargando, setCargando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -187,7 +187,7 @@ export function CatalogoVista({
   const temporizador = useRef<number | null>(null);
   const peticion = useRef<AbortController | null>(null);
 
-  async function consultar(q: string, cats: string[], offset: number): Promise<CatalogoProducto[] | null> {
+  async function consultar(q: string, cats: FiltroCategoria[], offset: number): Promise<CatalogoProducto[] | null> {
     peticion.current?.abort();
     const control = new AbortController();
     peticion.current = control;
@@ -231,7 +231,7 @@ export function CatalogoVista({
     temporizador.current = window.setTimeout(() => void consultar(texto, categoriasElegidas, 0), 300);
   }
 
-  function cambiarCategorias(lista: string[]) {
+  function cambiarCategorias(lista: FiltroCategoria[]) {
     setCategoriasElegidas(lista);
     void consultar(busqueda, lista, 0);
   }
@@ -370,15 +370,15 @@ export function CatalogoVista({
             <div className="flex flex-wrap gap-2">
               {categoriasElegidas.map((c) => (
                 <span
-                  key={c}
+                  key={claveFiltro(c)}
                   style={{ backgroundColor: color, color: tinta }}
                   className="inline-flex max-w-full items-center gap-1.5 rounded-full py-1 pr-1 pl-3 text-sm font-medium"
                 >
-                  <span className="truncate">{c}</span>
+                  <span className="truncate">{etiquetaFiltro(c)}</span>
                   <button
                     type="button"
-                    onClick={() => cambiarCategorias(categoriasElegidas.filter((x) => x !== c))}
-                    aria-label={`Quitar categoría ${c}`}
+                    onClick={() => cambiarCategorias(categoriasElegidas.filter((x) => claveFiltro(x) !== claveFiltro(c)))}
+                    aria-label={`Quitar categoría ${etiquetaFiltro(c)}`}
                     className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full hover:bg-black/10"
                   >
                     <X className="h-3.5 w-3.5" aria-hidden="true" />

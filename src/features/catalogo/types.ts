@@ -28,7 +28,8 @@ export interface CatalogoEncabezado {
   /** Costo de envío a domicilio (144): null/ausente = el negocio lo confirma; 0 = gratis. */
   costo_envio?: number | null;
   total: number;
-  categorias: { nombre: string; total: number }[];
+  /** Subcategorías (179) de cada categoría, solo las que tienen productos visibles. Ausente = ninguna. */
+  categorias: { nombre: string; total: number; subcategorias?: { nombre: string; total: number }[] }[];
   /** Hasta 12, para la fila de arriba (125). */
   destacados?: CatalogoProducto[];
 }
@@ -50,6 +51,8 @@ export interface CatalogoProducto {
   nombre: string;
   descripcion: string | null;
   categoria: string | null;
+  /** Subcategoría (179). Ausente en respuestas anteriores o si el producto no tiene. */
+  subcategoria?: string | null;
   imagen_url: string | null;
   /**
    * Galería del producto (159): la principal primero y hasta 3 más. Ausente en respuestas anteriores a la

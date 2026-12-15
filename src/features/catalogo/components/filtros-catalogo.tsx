@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Check, SlidersHorizontal } from "lucide-react";
 import { Hoja } from "./hoja";
+import type { FiltroCategoria } from "../categorias-filtro";
 
 /** Botón «Filtros»: cuadrado con ícono en celular, con texto desde `sm`. */
 export function BotonFiltros({
@@ -40,7 +41,9 @@ export function BotonFiltros({
 /**
  * Modal de filtros del catálogo. Trabaja con un borrador: solo se aplica al
  * pulsar «Aplicar» (igual que el de Productos). Se monta al abrirse, así que
- * arranca con el filtro vigente.
+ * arranca con el filtro vigente. Una categoría entera y sus subcategorías no
+ * conviven: elegir la categoría quita sus subcategorías, y elegir una
+ * subcategoría quita la categoría entera.
  */
 export function HojaFiltros({
   categorias,
@@ -50,16 +53,32 @@ export function HojaFiltros({
   onAplicar,
   onCerrar,
 }: {
-  categorias: { nombre: string }[];
-  seleccionadas: string[];
+  categorias: { nombre: string; subcategorias?: { nombre: string }[] }[];
+  seleccionadas: FiltroCategoria[];
   color: string;
   tinta: string;
-  onAplicar: (lista: string[]) => void;
+  onAplicar: (lista: FiltroCategoria[]) => void;
   onCerrar: () => void;
 }) {
-  const [borrador, setBorrador] = useState<string[]>(seleccionadas);
-  const alternar = (nombre: string) =>
-    setBorrador((b) => (b.includes(nombre) ? b.filter((x) => x !== nombre) : [...b, nombre]));
+  const [borrador, setBorrador] = useState<FiltroCategoria[]>(seleccionadas);
+  const entera = (c: string) => borrador.some((f) => f.c === c && !f.s);
+  const esSub = (c: string, s: string) => borrador.some((f) => f.c === c && f.s === s);
+
+  function alternarCategoria(c: string) {
+    setBorrador((b) =>
+      b.some((f) => f.c === c && !f.s)
+        ? b.filter((f) => !(f.c === c && !f.s))
+        : [...b.filter((f) => f.c !== c), { c }]
+    );
+  }
+  function alternarSubcategoria(c: string, s: string) {
+    setBorrador((b) =>
+      b.some((f) => f.c === c && f.s === s)
+        ? b.filter((f) => !(f.c === c && f.s === s))
+        : [...b.filter((f) => !(f.c === c && !f.s)), { c, s }]
+    );
+  }
+
   return (
     <Hoja
       titulo="Filtros"
@@ -96,7 +115,21 @@ export function HojaFiltros({
         </li>
         {categorias.map((c) => (
           <li key={c.nombre}>
-            <OpcionCategoria etiqueta={c.nombre} seleccionada={borrador.includes(c.nombre)} onElegir={() => alternar(c.nombre)} />
+            <OpcionCategoria etiqueta={c.nombre} seleccionada={entera(c.nombre)} onElegir={() => alternarCategoria(c.nombre)} />
+            {(c.subcategorias?.length ?? 0) > 0 && (
+              <ul className="mb-1 ml-4 space-y-0.5 border-l border-slate-200 pl-2">
+                {c.subcategorias!.map((sub) => (
+                  <li key={sub.nombre}>
+                    <OpcionCategoria
+                      etiqueta={sub.nombre}
+                      seleccionada={esSub(c.nombre, sub.nombre)}
+                      onElegir={() => alternarSubcategoria(c.nombre, sub.nombre)}
+                      secundaria
+                    />
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
       </ul>
@@ -108,17 +141,21 @@ function OpcionCategoria({
   etiqueta,
   seleccionada,
   onElegir,
+  secundaria = false,
 }: {
   etiqueta: string;
   seleccionada: boolean;
   onElegir: () => void;
+  secundaria?: boolean;
 }) {
   return (
     <button
       type="button"
       onClick={onElegir}
       aria-pressed={seleccionada}
-      className="flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left text-sm hover:bg-slate-100"
+      className={`flex min-h-11 w-full items-center justify-between rounded-lg px-3 text-left hover:bg-slate-100 ${
+        secundaria ? "text-[13px] text-slate-600" : "text-sm"
+      }`}
     >
       <span className="truncate">{etiqueta}</span>
       {seleccionada && <Check className="h-4 w-4 shrink-0" aria-hidden="true" />}

@@ -766,8 +766,8 @@
     "categorias": {
       "title": "Categorías y subcategorías",
       "intro": "Organiza tu catálogo. Borrar una categoría no borra sus productos: quedan sin categoría.",
-      "newPlaceholder": "Nueva categoría (ej. NISSAN)",
-      "newSubPlaceholder": "Nueva subcategoría (ej. VERSA)",
+      "newPlaceholder": "Nueva categoría",
+      "newSubPlaceholder": "Nueva subcategoría",
       "addRoot": "Agregar categoría",
       "addSub": "Agregar subcategoría",
       "rename": "Renombrar",
