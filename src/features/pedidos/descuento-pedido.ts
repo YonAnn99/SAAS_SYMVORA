@@ -1,3 +1,4 @@
+import type { DescuentoTicket } from "@/features/pos/descuento-ticket";
 import type { LealtadPedidoRpc, Pedido } from "./types";
 
 /**
@@ -14,6 +15,8 @@ export interface LineaCarrito {
   cantidad: number;
   /** Descuento total del renglón en pesos (propio + parte del ticket). */
   descuento: number;
+  /** La parte de `descuento` que vino del descuento de TODO el ticket (migración 188). */
+  descuentoTicket?: number;
 }
 
 /** Contexto de la tarjeta de lealtad del carrito del POS (solo plan Armada). */
@@ -33,7 +36,41 @@ export function lineasParaRpc(items: LineaCarrito[]) {
     variante_id: i.varianteId,
     cantidad: i.cantidad,
     descuento: centavos(Math.max(0, i.descuento)),
+    descuento_ticket: centavos(Math.max(0, Math.min(i.descuentoTicket ?? 0, i.descuento))),
   }));
+}
+
+/** El descuento de TODO el ticket tal como se capturó, para guardarlo en el pedido (migración 188). */
+export function descuentoTicketParaRpc(descuento: DescuentoTicket | null): {
+  tipo: "porcentaje" | "monto" | null;
+  valor: number | null;
+} {
+  if (!descuento || !(descuento.valor > 0)) return { tipo: null, valor: null };
+  return { tipo: descuento.tipo, valor: centavos(descuento.valor) };
+}
+
+/**
+ * Intención del descuento PROPIO de un renglón guardado, para que el carrito lo muestre como el
+ * descuento que se capturó («Descuento (10 %)») y no como un monto suelto. Si el monto equivale a un
+ * porcentaje entero del importe (400 → 40 = 10 %), vuelve como porcentaje y se escala si cambia la
+ * cantidad; si no, vuelve como monto fijo. `null` si no hay descuento propio.
+ */
+export function descuentoItemDePropio(propio: number, importe: number): DescuentoTicket | null {
+  if (!(propio > 0) || !(importe > 0)) return null;
+  const monto = Math.min(propio, importe);
+  const pct = Math.round((monto / importe) * 100);
+  if (pct >= 1 && pct <= 100 && centavos(importe * pct / 100) === centavos(monto)) {
+    return { tipo: "porcentaje", valor: pct };
+  }
+  return { tipo: "monto", valor: centavos(monto) };
+}
+
+/** Descuento del ticket de un pedido guardado, listo para volver a cargarlo en el carrito. */
+export function descuentoTicketDePedido(
+  pedido: Pick<Pedido, "descuento_ticket_tipo" | "descuento_ticket_valor">
+): DescuentoTicket | null {
+  if (!pedido.descuento_ticket_tipo || !(Number(pedido.descuento_ticket_valor) > 0)) return null;
+  return { tipo: pedido.descuento_ticket_tipo, valor: Number(pedido.descuento_ticket_valor) };
 }
 
 export function lealtadParaRpc(contexto: ContextoLealtadPedido | null): LealtadPedidoRpc | null {

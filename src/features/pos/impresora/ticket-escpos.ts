@@ -19,7 +19,7 @@ import {
   totalArticulos,
 } from "../ticket-format";
 import type { SaleReceipt } from "../types/pos.types";
-import { descuentoDeLinea } from "../descuento-ticket";
+import { descuentoPropioDeLinea } from "../descuento-ticket";
 import { TICKET_CONFIG_DEFAULT, type TicketConfig } from "../ticket-config";
 import { TicketEscPos, columnas, izquierdaDerecha, type AnchoPapel } from "./escpos";
 
@@ -106,8 +106,8 @@ export function ticketVentaEscPos({
       )
     );
     // Descuento propio del producto, bajo su línea (igual que el ticket en pantalla).
-    if (descuentoDeLinea(item) > 0) {
-      t.linea(columnas(["Descuento", `-${importe(descuentoDeLinea(item))}`], [0, anchoSubtotal], cols));
+    if (descuentoPropioDeLinea(item) > 0) {
+      t.linea(columnas(["Descuento", `-${importe(descuentoPropioDeLinea(item))}`], [0, anchoSubtotal], cols));
     }
   }
 

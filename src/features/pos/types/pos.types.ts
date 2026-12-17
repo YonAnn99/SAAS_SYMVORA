@@ -30,6 +30,11 @@ export interface CartItem {
    * `descuento` (ver `aplicarDescuentosDeRenglon`). Sin él, `descuento` se respeta tal cual.
    */
   descuentoItem?: DescuentoTicket | null;
+  /**
+   * Parte de `descuento` que vino del descuento de TODO el ticket. Solo lo fija `usePosCart`
+   * (`repartirDescuento`); en el carrito guardado no existe.
+   */
+  descuentoTicket?: number;
   unidad_medida: UnidadMedida;
   /**
    * Insumos de un SERVICIO ajustados para esta venta (migracion 117), en

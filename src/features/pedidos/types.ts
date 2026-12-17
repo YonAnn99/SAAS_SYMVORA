@@ -26,6 +26,8 @@ export interface ItemPedido {
   precio_unitario: number;
   /** Descuento del renglón en pesos (migración 168). Ausente en pedidos anteriores = 0. */
   descuento?: number;
+  /** Parte de `descuento` que vino del descuento de TODO el ticket (migración 188). */
+  descuento_ticket?: number;
 }
 
 /** Una fila de `pedidos_catalogo` con sus renglones (141-146). */
@@ -47,6 +49,9 @@ export interface Pedido {
   pagado_en: string | null;
   metodo_pago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | null;
   total: number;
+  /** Descuento de TODO el ticket tal como se capturó (migración 188). NULL = sin descuento de ticket. */
+  descuento_ticket_tipo?: "porcentaje" | "monto" | null;
+  descuento_ticket_valor?: number | null;
   /** Costo de envío que vio el cliente (144). NO está en la venta: se cobra aparte. */
   costo_envio: number | null;
   mensaje_cliente: string | null;

@@ -4,7 +4,7 @@ import Image from "next/image";
 import { useTranslations } from "next-intl";
 import type { Moneda } from "@/lib/money";
 import { abreviatura, formatearCantidad } from "@/lib/unidades";
-import { descuentoDeLinea } from "../descuento-ticket";
+import { descuentoPropioDeLinea } from "../descuento-ticket";
 import {
   clavePagoI18n,
   desgloseTicket,
@@ -113,11 +113,11 @@ export function TicketCuerpo({
                   <span className="ticket-col-der">{importe(importeLinea(item))}</span>
                 </span>
                 {/* Descuento propio del producto: va bajo su línea, no solo en el total. */}
-                {descuentoDeLinea(item) > 0 && (
+                {descuentoPropioDeLinea(item) > 0 && (
                   <span className="ticket-producto-linea">
                     <span className="ticket-col-izq">Descuento</span>
                     <span className="ticket-col-der" />
-                    <span className="ticket-col-der">-{importe(descuentoDeLinea(item))}</span>
+                    <span className="ticket-col-der">-{importe(descuentoPropioDeLinea(item))}</span>
                   </span>
                 )}
               </td>

@@ -1,3 +1,5 @@
+import type { DescuentoTicket } from "@/features/pos/descuento-ticket";
+import { descuentoTicketParaRpc } from "./descuento-pedido";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import type { PagoServidor } from "@/features/pos/pagos-divididos";
 import { leerPorTramos } from "@/lib/leer-por-tramos";
@@ -11,7 +13,7 @@ import type { EstadoBase, EstadoPropio, LealtadPedidoRpc, Pedido } from "./types
  */
 
 const COLUMNAS =
-  "id, folio, codigo_seguimiento, cliente_id, cliente_nombre, cliente_telefono, entrega, direccion, nota, estado, estado_id, estado_nombre, estado_color, pagado, pagado_en, metodo_pago, total, costo_envio, mensaje_cliente, nota_interna, origen, venta_id, creado_en, diferido_id, diferido_nombre, diferido_dias, diferido_vence_en, pago_preferido, pago_plazo_id, pago_plazo_nombre, pago_plazo_dias, pago_adelanto, tarjeta_lealtad_id, lealtad_canjear, lealtad_canjear_puntos, lealtad_prestada, lealtad_usar_cupon, pedido_items(id, producto_id, variante_id, nombre, variante, unidad, cantidad, precio_unitario, descuento)";
+  "id, folio, codigo_seguimiento, cliente_id, cliente_nombre, cliente_telefono, entrega, direccion, nota, estado, estado_id, estado_nombre, estado_color, pagado, pagado_en, metodo_pago, total, costo_envio, mensaje_cliente, nota_interna, origen, venta_id, creado_en, diferido_id, diferido_nombre, diferido_dias, diferido_vence_en, descuento_ticket_tipo, descuento_ticket_valor, pago_preferido, pago_plazo_id, pago_plazo_nombre, pago_plazo_dias, pago_adelanto, tarjeta_lealtad_id, lealtad_canjear, lealtad_canjear_puntos, lealtad_prestada, lealtad_usar_cupon, pedido_items(id, producto_id, variante_id, nombre, variante, unidad, cantidad, precio_unitario, descuento, descuento_ticket)";
 
 /** Los estados BASE del motor (migración 146). */
 const ESTADOS_BASE: readonly EstadoBase[] = ["nuevo", "confirmado", "en_curso", "entregado", "cancelado"];
@@ -40,6 +42,7 @@ export async function fetchPedidos(tenantId: string): Promise<Pedido[]> {
       cantidad: Number(i.cantidad),
       precio_unitario: Number(i.precio_unitario),
       descuento: Number(i.descuento ?? 0),
+      descuento_ticket: Number(i.descuento_ticket ?? 0),
     })),
   }));
 }
@@ -65,6 +68,7 @@ export async function fetchPedidoPorId(id: string): Promise<Pedido | null> {
       cantidad: Number(i.cantidad),
       precio_unitario: Number(i.precio_unitario),
       descuento: Number(i.descuento ?? 0),
+      descuento_ticket: Number(i.descuento_ticket ?? 0),
     })),
   };
 }
@@ -176,6 +180,8 @@ export interface LineaEdicion {
   cantidad: number;
   /** Descuento del renglón en pesos (migración 168). Sin el campo, la base lo toma como 0. */
   descuento?: number;
+  /** La parte de `descuento` que vino del descuento de TODO el ticket (migración 188). */
+  descuento_ticket?: number;
 }
 
 /**
@@ -185,8 +191,10 @@ export interface LineaEdicion {
 export async function editarPedido(
   id: string,
   lineas: LineaEdicion[],
-  lealtad: LealtadPedidoRpc | null = null
+  lealtad: LealtadPedidoRpc | null = null,
+  descuentoTicket: DescuentoTicket | null = null
 ): Promise<void> {
+  const ticket = descuentoTicketParaRpc(descuentoTicket);
   const { error } = await createSupabaseBrowserClient().rpc("editar_pedido", {
     p_id: id,
     p_items: lineas.map((l) => ({
@@ -194,8 +202,11 @@ export async function editarPedido(
       variante_id: l.variante_id,
       cantidad: l.cantidad,
       descuento: l.descuento ?? 0,
+      descuento_ticket: l.descuento_ticket ?? 0,
     })),
     p_lealtad: lealtad,
+    p_descuento_ticket_tipo: ticket.tipo,
+    p_descuento_ticket_valor: ticket.valor,
   });
   if (error) throw error;
 }

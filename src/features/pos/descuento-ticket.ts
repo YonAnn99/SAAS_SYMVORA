@@ -26,6 +26,8 @@ interface LineaConImporte {
   descuento: number;
   /** Descuento propio del renglón como intención (ver `aplicarDescuentosDeRenglon`). */
   descuentoItem?: DescuentoTicket | null;
+  /** Parte del `descuento` que vino del descuento de TODO el ticket (lo fija `repartirDescuento`). */
+  descuentoTicket?: number;
 }
 
 const aCentavos = (n: number) => Math.round(n * 100);
@@ -127,7 +129,20 @@ export function repartirDescuento<T extends LineaConImporte>(
     }
   }
 
-  return items.map((item, i) => ({ ...item, descuento: (propios[i] + partes[i]) / 100 }));
+  return items.map((item, i) => ({
+    ...item,
+    descuento: (propios[i] + partes[i]) / 100,
+    descuentoTicket: partes[i] / 100,
+  }));
+}
+
+/**
+ * Descuento que el ticket muestra bajo un producto: SOLO el suyo propio. El que vino del descuento de
+ * todo el ticket se muestra una vez, en su propia línea del total (no repartido entre los productos).
+ */
+export function descuentoPropioDeLinea(item: { descuento?: number | null; descuentoTicket?: number | null }): number {
+  const propio = (item.descuento ?? 0) - (item.descuentoTicket ?? 0);
+  return Math.max(0, Math.round(propio * 100) / 100);
 }
 
 /** Etiqueta de la línea del carrito: "Descuento (10 %)" o "Descuento". */

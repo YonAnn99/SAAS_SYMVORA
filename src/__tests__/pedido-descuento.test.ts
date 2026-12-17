@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contextoDePedido, lealtadParaRpc, lineasParaRpc } from "@/features/pedidos/descuento-pedido";
+import { contextoDePedido, descuentoItemDePropio, lealtadParaRpc, lineasParaRpc } from "@/features/pedidos/descuento-pedido";
 
 describe("lineasParaRpc", () => {
   it("manda el descuento de cada renglón en pesos, redondeado a centavos", () => {
@@ -9,8 +9,8 @@ describe("lineasParaRpc", () => {
         { productId: "p2", varianteId: "v2", cantidad: 1.5, descuento: 3.333 },
       ])
     ).toEqual([
-      { producto_id: "p1", variante_id: null, cantidad: 2, descuento: 20 },
-      { producto_id: "p2", variante_id: "v2", cantidad: 1.5, descuento: 3.33 },
+      { producto_id: "p1", variante_id: null, cantidad: 2, descuento: 20, descuento_ticket: 0 },
+      { producto_id: "p2", variante_id: "v2", cantidad: 1.5, descuento: 3.33, descuento_ticket: 0 },
     ]);
   });
 
@@ -59,5 +59,22 @@ describe("contextoDePedido", () => {
       prestada: false,
       usarCupon: false,
     });
+  });
+});
+
+describe("descuentoItemDePropio", () => {
+  it("un monto que es porcentaje exacto vuelve como porcentaje", () => {
+    expect(descuentoItemDePropio(40, 400)).toEqual({ tipo: "porcentaje", valor: 10 });
+    expect(descuentoItemDePropio(1.7, 17)).toEqual({ tipo: "porcentaje", valor: 10 });
+  });
+  it("un monto que no es porcentaje exacto vuelve como monto", () => {
+    expect(descuentoItemDePropio(30, 400)).toEqual({ tipo: "monto", valor: 30 });
+  });
+  it("sin descuento o sin importe no hay intención", () => {
+    expect(descuentoItemDePropio(0, 400)).toBeNull();
+    expect(descuentoItemDePropio(10, 0)).toBeNull();
+  });
+  it("nunca supera el importe del renglón", () => {
+    expect(descuentoItemDePropio(500, 400)).toEqual({ tipo: "porcentaje", valor: 100 });
   });
 });

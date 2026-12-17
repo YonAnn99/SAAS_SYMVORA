@@ -3083,7 +3083,9 @@
       "downPayment": "Adelanto",
       "pickedPayment": "Elegido por el cliente: {metodo}",
       "paidWith": "Pagado con {metodo}",
-      "methodCredit": "Crédito / Fiado"
+      "methodCredit": "Crédito / Fiado",
+      "discountTicket": "Descuento del ticket",
+      "discountTicketPct": "Descuento del ticket ({valor} %)"
     },
     "deferred": {
       "title": "Pagos diferidos",

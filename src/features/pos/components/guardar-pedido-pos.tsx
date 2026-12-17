@@ -13,7 +13,8 @@ import { usePlan } from "@/hooks/use-plan";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 import { codigoDeErrorPedido } from "@/features/pedidos/transiciones";
 import type { CartItem } from "../types/pos.types";
-import { lealtadParaRpc, lineasParaRpc, type ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
+import { descuentoTicketParaRpc, lealtadParaRpc, lineasParaRpc, type ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
+import type { DescuentoTicket } from "../descuento-ticket";
 
 /**
  * Botón «Guardar pedido» dentro de la ventana de cobro. No abre nada por sí mismo: la página muestra el diálogo
@@ -45,6 +46,7 @@ export function GuardarPedidoDialog({
   items,
   cliente,
   lealtad,
+  descuentoTicket,
   abierto,
   onAbiertoChange,
   onGuardado,
@@ -54,6 +56,8 @@ export function GuardarPedidoDialog({
   cliente: { nombre: string; telefono: string | null } | null;
   /** Tarjeta de Armada del carrito (migración 168); `null` si no hay. */
   lealtad: ContextoLealtadPedido | null;
+  /** Descuento de TODO el ticket del carrito (migración 188); `null` si no hay. */
+  descuentoTicket: DescuentoTicket | null;
   abierto: boolean;
   onAbiertoChange: (abierto: boolean) => void;
   onGuardado: () => void;
@@ -87,9 +91,17 @@ export function GuardarPedidoDialog({
         p_mensaje_cliente: mensajeCliente.trim() || null,
         p_nota_interna: notaInterna.trim() || null,
         p_items: lineasParaRpc(
-          items.map((i) => ({ productId: i.productId, varianteId: i.varianteId, cantidad: i.cantidad, descuento: i.descuento }))
+          items.map((i) => ({
+            productId: i.productId,
+            varianteId: i.varianteId,
+            cantidad: i.cantidad,
+            descuento: i.descuento,
+            descuentoTicket: i.descuentoTicket,
+          }))
         ),
         p_lealtad: lealtadParaRpc(lealtad),
+        p_descuento_ticket_tipo: descuentoTicketParaRpc(descuentoTicket).tipo,
+        p_descuento_ticket_valor: descuentoTicketParaRpc(descuentoTicket).valor,
       });
       if (error) throw error;
       const folio = (data as { folio?: number } | null)?.folio;

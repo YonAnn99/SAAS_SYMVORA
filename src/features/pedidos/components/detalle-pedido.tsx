@@ -132,6 +132,8 @@ export function DetallePedido({
     ? `${urlCatalogo(slug, locale)}/pedido/${pedido.codigo_seguimiento}`
     : null;
   const envio = pedido.entrega === "domicilio" ? costoEnvioDeBase(pedido.costo_envio) : null;
+  // Descuento de TODO el ticket (migración 188): se muestra una vez, no repartido entre los productos.
+  const descuentoTicketTotal = pedido.pedido_items.reduce((suma, i) => suma + (i.descuento_ticket ?? 0), 0);
   const nombreEstado = pedido.estado_nombre ?? t(`status.${pedido.estado}`);
   const enlaceAviso = pedido.cliente_telefono
     ? enlaceWhatsAppCliente(
@@ -271,13 +273,26 @@ export function DetallePedido({
                       </span>
                       <span className="shrink-0 text-right">
                         {formatear(i.precio_unitario * i.cantidad)}
-                        {(i.descuento ?? 0) > 0 && (
-                          <span className="block text-xs text-muted-foreground">−{formatear(i.descuento ?? 0)}</span>
+                        {/* Solo el descuento PROPIO del producto; el del ticket va abajo, una sola vez. */}
+                        {(i.descuento ?? 0) - (i.descuento_ticket ?? 0) > 0 && (
+                          <span className="block text-xs text-muted-foreground">
+                            −{formatear((i.descuento ?? 0) - (i.descuento_ticket ?? 0))}
+                          </span>
                         )}
                       </span>
                     </li>
                   ))}
                 </ul>
+                {descuentoTicketTotal > 0 && (
+                  <p className="mt-2 flex justify-between text-sm text-muted-foreground">
+                    <span>
+                      {pedido.descuento_ticket_tipo === "porcentaje" && pedido.descuento_ticket_valor
+                        ? t("v2.discountTicketPct", { valor: Number(pedido.descuento_ticket_valor) })
+                        : t("v2.discountTicket")}
+                    </span>
+                    <span>−{formatear(descuentoTicketTotal)}</span>
+                  </p>
+                )}
                 {pedido.tarjeta_lealtad_id && !pedido.pagado && (
                   <p className="mt-2 text-xs text-muted-foreground">{t("detail.loyaltyPending")}</p>
                 )}

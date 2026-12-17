@@ -3083,7 +3083,9 @@
       "downPayment": "Down payment",
       "pickedPayment": "Picked by the customer: {metodo}",
       "paidWith": "Paid with {metodo}",
-      "methodCredit": "Credit"
+      "methodCredit": "Credit",
+      "discountTicket": "Ticket discount",
+      "discountTicketPct": "Ticket discount ({valor} %)"
     },
     "deferred": {
       "title": "Deferred payments",

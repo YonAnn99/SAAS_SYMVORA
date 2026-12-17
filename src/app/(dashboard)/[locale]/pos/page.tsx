@@ -58,7 +58,7 @@ import { useCobroPedido } from "@/features/pos/hooks/use-cobro-pedido";
 import { clienteDelPedido, cobroInicialDelPedido } from "@/features/pedidos/cobro-pos";
 import { useEdicionPedido } from "@/features/pos/hooks/use-edicion-pedido";
 import { editarPedido } from "@/features/pedidos/pedidos-service";
-import { contextoDePedido, lealtadParaRpc, type ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
+import { contextoDePedido, descuentoItemDePropio, descuentoTicketDePedido, lealtadParaRpc, type ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
 import { codigoDeErrorPedido } from "@/features/pedidos/transiciones";
 import type { Pedido } from "@/features/pedidos/types";
 import type { VentaGuardada } from "@/features/sales/sale-receipt-builder";
@@ -201,7 +201,7 @@ export default function POSPage() {
     seleccionada,
     activas,
   });
-  const { items, totals, itemCount, includeIva, addItem, removeItem, updateQuantity, updateInsumos, setIncludeIva, clearCart, descuentoTicket, restaurado: carritoRestaurado } =
+  const { items, totals, itemCount, includeIva, addItem, removeItem, updateQuantity, updateInsumos, setIncludeIva, clearCart, descuentoTicket, setDescuentoTicket, restaurado: carritoRestaurado } =
     usePosCart(tenantId, usuarioContexto || null);
 
   // Insumos por servicio (migracion 117): las recetas se cargan aparte del
@@ -450,7 +450,12 @@ export default function POSPage() {
               nombre: product.nombre,
               cantidad: Number(r.cantidad),
               precioUnitario: variant ? variantPrice(variant, product) : product.precio_venta,
-              descuento: Number(r.descuento ?? 0),
+              // El descuento de TODO el ticket vuelve aparte (abajo); aquí solo el propio del producto.
+              descuento: Number(r.descuento ?? 0) - Number(r.descuento_ticket ?? 0),
+              descuentoItem: descuentoItemDePropio(
+                Number(r.descuento ?? 0) - Number(r.descuento_ticket ?? 0),
+                Number(r.precio_unitario) * Number(r.cantidad)
+              ),
               unidad_medida: unidadDeVenta(product, variant),
             });
             continue;
@@ -464,18 +469,24 @@ export default function POSPage() {
           nombre: r.nombre,
           cantidad: Number(r.cantidad),
           precioUnitario: Number(r.precio_unitario),
-          descuento: Number(r.descuento ?? 0),
+          descuento: Number(r.descuento ?? 0) - Number(r.descuento_ticket ?? 0),
+          descuentoItem: descuentoItemDePropio(
+            Number(r.descuento ?? 0) - Number(r.descuento_ticket ?? 0),
+            Number(r.precio_unitario) * Number(r.cantidad)
+          ),
           unidad_medida: unidadDePedido(r.unidad),
         });
       }
       // La tarjeta de Armada del pedido vuelve con sus marcas (canjear, puntos, prestada, cupón).
       const contextoTarjeta = contextoDePedido(pedido);
       if (contextoTarjeta) void lealtad.adjuntarPedido(contextoTarjeta);
+      // El descuento de TODO el ticket vuelve como intención (10 %), así que se reparte igual que al guardar.
+      setDescuentoTicket(descuentoTicketDePedido(pedido));
       if (sinCatalogo.length > 0) {
         toast.warning(tEdicion("missing", { productos: sinCatalogo.join(", ") }), { duration: 12000 });
       }
     },
-    [clearCart, lealtad, products, variantsByProduct, addItem, setIncludeIva, tEdicion]
+    [clearCart, lealtad, products, variantsByProduct, addItem, setIncludeIva, setDescuentoTicket, tEdicion]
   );
   const { edicion, terminar: terminarEdicion } = useEdicionPedido(
     usuarioContexto || null,
@@ -557,8 +568,10 @@ export default function POSPage() {
           variante_id: i.varianteId,
           cantidad: i.cantidad,
           descuento: i.descuento,
+          descuento_ticket: i.descuentoTicket ?? 0,
         })),
-        lealtadParaRpc(contextoLealtadPedido)
+        lealtadParaRpc(contextoLealtadPedido),
+        descuentoTicket
       );
       toast.success(tEdicion("saved", { folio: edicion.folio }));
       terminarEdicion();
@@ -1790,6 +1803,7 @@ export default function POSPage() {
           items={items}
           cliente={selectedCustomerObj ? { nombre: selectedCustomerObj.nombre, telefono: selectedCustomerObj.telefono ?? null } : null}
           lealtad={contextoLealtadPedido}
+          descuentoTicket={descuentoTicket}
           abierto={pedidoAbierto}
           onAbiertoChange={setPedidoAbierto}
           onGuardado={() => {
