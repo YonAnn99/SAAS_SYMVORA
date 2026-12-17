@@ -153,7 +153,18 @@ function PedidosContenido() {
                   >
                     {p.estado_nombre ?? t(`status.${p.estado}`)}
                   </span>
-                  <span className="text-[11px] text-muted-foreground">{p.pagado ? t("v2.paid") : t("v2.unpaid")}</span>
+                  <span className="text-[11px] text-muted-foreground">
+                    {p.pagado ? t("v2.paid") : t("v2.unpaid")}
+                    {(p.pagado ? p.metodo_pago : p.pago_preferido) && (
+                      <>
+                        {" · "}
+                        {(p.pagado ? p.metodo_pago : p.pago_preferido) === "CREDITO" ||
+                        (p.pagado ? p.metodo_pago : p.pago_preferido) === "DIFERIDO"
+                          ? t("v2.methodCredit")
+                          : t(`confirm.methods.${p.pagado ? p.metodo_pago : p.pago_preferido}`)}
+                      </>
+                    )}
+                  </span>
                 </span>
               </button>
             </li>

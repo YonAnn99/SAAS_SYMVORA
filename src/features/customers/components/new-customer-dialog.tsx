@@ -30,6 +30,8 @@ interface NewCustomerDialogProps {
   onOpenChange: (open: boolean) => void;
   tenantId: string | null;
   onCreated: (customer: Cliente) => void;
+  /** Datos con que se abre el alta (p. ej. el cliente de un pedido que aún no está registrado). */
+  inicial?: { nombre: string; telefono: string } | null;
 }
 
 export function NewCustomerDialog({
@@ -37,9 +39,12 @@ export function NewCustomerDialog({
   onOpenChange,
   tenantId,
   onCreated,
+  inicial = null,
 }: NewCustomerDialogProps) {
   const t = useTranslations();
-  const [form, setForm] = useState<NewCustomerForm>(EMPTY_NEW_CUSTOMER);
+  const [form, setForm] = useState<NewCustomerForm>(() =>
+    inicial ? { ...EMPTY_NEW_CUSTOMER, nombre: inicial.nombre, telefono: inicial.telefono } : EMPTY_NEW_CUSTOMER
+  );
   const [saving, setSaving] = useState(false);
   const { planEspecial } = usePlan();
 

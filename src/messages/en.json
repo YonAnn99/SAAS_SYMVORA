@@ -1527,6 +1527,19 @@
         "yaPagado": "That order is already paid.",
         "recarga": "Reload the page to continue.",
         "generic": "The order could not be saved. Try again."
+      },
+      "charge": {
+        "banner": "Charging order #{folio}. Check the cart, choose the payment method and charge.",
+        "exit": "Leave the charge",
+        "done": "Order #{folio} charged.",
+        "notAvailable": "This order can no longer be charged from here.",
+        "loadError": "Could not load the order to charge it.",
+        "loyalty": "This order uses a loyalty card: remove it or charge it from Orders.",
+        "noTerminal": "An order is charged in cash, manual card, transfer or credit (not with the terminal).",
+        "plazoLabel": "Deferred payment term (optional)",
+        "plazoNone": "No term",
+        "clientNotFound": "The order's customer ({nombre} · {telefono}) is not registered.",
+        "createClient": "Create customer"
       }
     }
   },
@@ -1714,7 +1727,13 @@
       "tab": "Closings",
       "miCaja": "My register",
       "periodo": "Period",
-      "periodos": { "dia": "Today", "semana": "This week", "mes": "This month", "trimestre": "This quarter", "ano": "This year" },
+      "periodos": {
+        "dia": "Today",
+        "semana": "This week",
+        "mes": "This month",
+        "trimestre": "This quarter",
+        "ano": "This year"
+      },
       "cajero": "Cashier",
       "todos": "All",
       "sucursal": "Branch",
@@ -2235,7 +2254,7 @@
   },
   "settings": {
     "title": "Settings",
-    "mercadoPagoPoint": "Mercado Pago Point",
+    "mercadoPagoPoint": "Terminal/Terms",
     "general": "General",
     "appearance": "Appearance",
     "modules": "Modules",
@@ -3050,7 +3069,38 @@
       "stateTitle": "Order status",
       "notifyAsk": "Tell the customer about this change?",
       "notifySend": "Send on WhatsApp",
-      "notifySkip": "Skip"
+      "notifySkip": "Skip",
+      "payDeferred": "Deferred payments",
+      "deferredTerm": "Term",
+      "deferredPick": "Choose a term",
+      "dueOn": "due {fecha}",
+      "splitOn": "Split the payment",
+      "splitOff": "Single method",
+      "deferredNeedsPhone": "A deferred payment needs the customer's phone number on the order.",
+      "deferredPaid": "Deferred payment: {nombre} · due {fecha}",
+      "loyaltySingleMethod": "This order uses a loyalty card: charge it with a single payment method.",
+      "clientPrefers": "Customer prefers: {metodo}{plazo}",
+      "downPayment": "Down payment",
+      "pickedPayment": "Picked by the customer: {metodo}",
+      "paidWith": "Paid with {metodo}",
+      "methodCredit": "Credit"
+    },
+    "deferred": {
+      "title": "Deferred payments",
+      "hint": "Terms you can offer when charging an order. The customer pays later; the balance stays in their account.",
+      "empty": "No terms yet. Add one to offer deferred payments.",
+      "name": "Name",
+      "namePlaceholder": "E.g. 15 days",
+      "days": "Days",
+      "add": "Add term",
+      "remove": "Remove term",
+      "save": "Save terms",
+      "err": {
+        "nombre-vacio": "Row {fila} needs a name.",
+        "nombre-largo": "The name in row {fila} is longer than {largo} characters.",
+        "dias-invalidos": "Row {fila}: days must be a whole number from {min} to {dmax}.",
+        "demasiados": "Maximum {max} terms."
+      }
     }
   },
   "planes": {
@@ -3778,7 +3828,13 @@
       "ano": "Last year",
       "dia": "Specific day"
     },
-    "previous": { "dia": "Previous day", "semana": "Previous week", "mes": "Same stretch of last month", "trimestre": "Previous quarter", "ano": "Previous year" },
+    "previous": {
+      "dia": "Previous day",
+      "semana": "Previous week",
+      "mes": "Same stretch of last month",
+      "trimestre": "Previous quarter",
+      "ano": "Previous year"
+    },
     "calendarDays": {
       "0": "Mo",
       "1": "Tu",
@@ -4145,7 +4201,22 @@
       "pickupDays": "Pickup deadline (days, optional)",
       "pickupDaysPlaceholder": "E.g. 2",
       "pickupDaysHint": "Shown to pickup customers: “Pickup deadline”. Empty = not shown.",
-      "pickupDaysInvalid": "The deadline goes from 1 to 30 days."
+      "pickupDaysInvalid": "The deadline goes from 1 to 30 days.",
+      "payTitle": "How can your customers pay?",
+      "payHint": "If you pick methods, the customer chooses one when ordering. Delivery orders only offer bank transfer or installments (with a down payment by transfer). Nothing is charged online.",
+      "payCash": "Cash",
+      "payTransfer": "Bank transfer",
+      "payCard": "Card on delivery",
+      "payDeferred": "Pay in installments",
+      "payDeferredNone": "Set up terms in Settings → Terminal/Terms to offer this option.",
+      "transferInfo": "Bank transfer details",
+      "transferInfoHint": "Bank, account holder and CLABE. Only someone with the order link will see them.",
+      "errTransferInfo": "Write the bank transfer details or remove that option.",
+      "errDeferredNone": "Set up at least one term or remove “Pay in installments”.",
+      "adelantoLabel": "Down payment for delivery with installments (%)",
+      "adelantoHint": "The customer pays it by transfer before delivery. Default 30%.",
+      "errAdelanto": "The down payment must be a whole number from 0 to 100.",
+      "errDeferredInfo": "Installments for delivery need bank transfer details for the down payment."
     },
     "products": {
       "filters": {

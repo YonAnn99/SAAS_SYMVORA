@@ -2,6 +2,8 @@
 
 import { CLAVES_MODULO, normalizarModulos, type ClaveModulo } from "@/lib/modulos";
 import { useModulos } from "@/hooks/use-modulos";
+import { PlazosDiferidosCard } from "@/features/pedidos/components/plazos-diferidos-card";
+import { plazosDeConfig, type PlazoDiferido } from "@/features/pedidos/pagos-diferidos";
 import { useNovedades } from "@/features/novedades/use-novedades";
 import { EtiquetaNuevo } from "@/features/novedades/etiqueta-nuevo";
 import { useState, useEffect } from "react";
@@ -67,7 +69,7 @@ export default function SettingsPage() {
   };
   const t = useTranslations();
   const { tenantId, loading: tenantLoading } = useCurrentTenant();
-  const { setModulo, setTerminalExterna, setTicketConfig } = useModulos();
+  const { setModulo, setTerminalExterna, setPagosDiferidos, setTicketConfig } = useModulos();
   const { refetch: refetchTenantContext } = useTenantContext();
   const [tenant, setTenant] = useState<Tenant | null>(null);
   const [settings, setSettings] = useState<TenantSettingsJSON | null>(null);
@@ -261,6 +263,28 @@ export default function SettingsPage() {
     }
   };
 
+  // Plazos de «Pagos diferidos» de los pedidos. Mismo escritor que la terminal
+  // externa: se mezcla en `pos_config` y se guarda el jsonb completo.
+  const handleGuardarPlazosDiferidos = async (plazos: PlazoDiferido[]) => {
+    if (!tenant || !settings) return;
+    const newSettings: TenantSettingsJSON = {
+      ...settings,
+      pos_config: { ...(settings.pos_config ?? {}), pagos_diferidos: plazos },
+    };
+    const supabase = createSupabaseBrowserClient();
+    const { error } = await supabase
+      .from("tenant_settings")
+      .update({ configuracion_json: newSettings })
+      .eq("tenant_id", tenant.id);
+    if (error) {
+      toast.error(t("settings.msg.saveError", { error: error.message }));
+      return;
+    }
+    setSettings(newSettings);
+    setPagosDiferidos(plazos);
+    toast.success(t("settings.msg.saved"));
+  };
+
   // Terminal de tarjeta NO integrada (banco, Clip...). Mismo escritor que los
   // modulos (`settings` + un solo update del jsonb) para no pisarse entre si.
   const handleToggleTerminalExterna = async (value: boolean) => {
@@ -352,7 +376,7 @@ export default function SettingsPage() {
               que ahora redirige aqui). */}
           <TabsTrigger value="payments" className={CLASE_PESTANA}>
             <Smartphone className="h-3.5 w-3.5 max-sm:hidden" />
-            <span className="sm:hidden">Mercado Pago</span>
+            <span className="sm:hidden">{t("settings.mercadoPagoPoint")}</span>
             <span className="max-sm:hidden">{t("settings.mercadoPagoPoint")}</span>
           </TabsTrigger>
           {/* Antes era un boton en la barra del Punto de venta. */}
@@ -513,6 +537,12 @@ export default function SettingsPage() {
               />
             </CardContent>
           </Card>
+          {settings && (
+            <PlazosDiferidosCard
+              valor={plazosDeConfig(settings.pos_config?.pagos_diferidos)}
+              onGuardar={handleGuardarPlazosDiferidos}
+            />
+          )}
           {pestana === "payments" && <MercadoPagoPointSettings />}
         </TabsContent>
 

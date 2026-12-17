@@ -33,6 +33,7 @@ export interface Pedido {
   id: string;
   folio: number;
   codigo_seguimiento: string | null;
+  cliente_id: string | null;
   cliente_nombre: string;
   cliente_telefono: string | null;
   entrega: EntregaPedido;
@@ -44,7 +45,7 @@ export interface Pedido {
   estado_color: string | null;
   pagado: boolean;
   pagado_en: string | null;
-  metodo_pago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | null;
+  metodo_pago: "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "CREDITO" | null;
   total: number;
   /** Costo de envío que vio el cliente (144). NO está en la venta: se cobra aparte. */
   costo_envio: number | null;
@@ -53,6 +54,18 @@ export interface Pedido {
   origen: "catalogo" | "pos";
   venta_id: string | null;
   /** Contexto de la tarjeta de lealtad del pedido (Armada, migración 168). Ausente = sin tarjeta. */
+  /** Pago diferido (migración 181): plazo elegido al cobrar. Ausente o null = no fue diferido. */
+  diferido_id?: string | null;
+  diferido_nombre?: string | null;
+  /** Método que el cliente prefirió al pedir desde el catálogo (182). */
+  pago_preferido?: string | null;
+  pago_plazo_id?: string | null;
+  pago_plazo_nombre?: string | null;
+  pago_plazo_dias?: number | null;
+  /** Adelanto por transferencia de «Pago a plazo» a domicilio (184). */
+  pago_adelanto?: number | null;
+  diferido_dias?: number | null;
+  diferido_vence_en?: string | null;
   tarjeta_lealtad_id?: string | null;
   lealtad_canjear?: boolean;
   lealtad_canjear_puntos?: number;

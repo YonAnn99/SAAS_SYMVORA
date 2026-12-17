@@ -52,8 +52,10 @@ import {
 import { tarjetaManualDisponible } from "@/features/pos/tarjeta-disponible";
 import { useIsDemo } from "@/hooks/use-is-demo";
 
-import { calculateSaleTotals, completeSale, corregirVenta } from "@/features/pos/services/pos-service";
+import { calculateSaleTotals, cobrarPedidoPos, completeSale, corregirVenta } from "@/features/pos/services/pos-service";
 import { useCorreccionVenta } from "@/features/pos/hooks/use-correccion-venta";
+import { useCobroPedido } from "@/features/pos/hooks/use-cobro-pedido";
+import { clienteDelPedido, cobroInicialDelPedido } from "@/features/pedidos/cobro-pos";
 import { useEdicionPedido } from "@/features/pos/hooks/use-edicion-pedido";
 import { editarPedido } from "@/features/pedidos/pedidos-service";
 import { contextoDePedido, lealtadParaRpc, type ContextoLealtadPedido } from "@/features/pedidos/descuento-pedido";
@@ -181,7 +183,7 @@ export default function POSPage() {
       : null;
   const { activas, hayVarias, seleccionada, setSeleccionada } = useSucursal();
   const { can } = usePermissions();
-  const { modulos, terminalExterna } = useModulos();
+  const { modulos, terminalExterna, pagosDiferidos } = useModulos();
   const esDemo = useIsDemo();
   // A donde se sale del POS si no se abre caja. Cada destino solo si la persona
   // puede verlo: si no, el middleware la devolveria al mismo aviso y cancelar no
@@ -481,6 +483,61 @@ export default function POSPage() {
     cargarEdicion
   );
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
+
+  const [plazoCobro, setPlazoCobro] = useState<string | null>(null);
+  // Cliente del pedido que no está registrado: se ofrece crearlo con sus datos (el cajero decide).
+  const [clienteSinRegistrar, setClienteSinRegistrar] = useState<{ nombre: string; telefono: string } | null>(null);
+  const [nuevoClienteVersion, setNuevoClienteVersion] = useState(0);
+  // Cobrar un pedido (Pedidos → «Marcar pagado»): su carrito llega aquí y se cobra con `cobrar_pedido_pos`.
+  // Reutiliza la carga de «Editar productos» (renglones, IVA apagado) y añade el cliente por teléfono.
+  const tCobro = useTranslations("pos.pedido.charge");
+  const cargarCobroPedido = useCallback(
+    (pedido: Pedido) => {
+      cargarEdicion(pedido);
+      reiniciarPago();
+      const coincide = clienteDelPedido(pedido, customers);
+      setSelectedCustomer(coincide ?? "none");
+      setClienteSinRegistrar(
+        !coincide && pedido.cliente_telefono
+          ? { nombre: pedido.cliente_nombre, telefono: pedido.cliente_telefono }
+          : null
+      );
+      // Lo que eligió el cliente en el catálogo: el cajero puede cambiarlo.
+      const inicial = cobroInicialDelPedido(pedido, {
+        permiteCredito: modulos.permite_credito_fiado,
+        plazos: pagosDiferidos,
+      });
+      if (inicial.dividido) {
+        setDividido(true);
+        setLineasPago(
+          inicial.dividido.map((l) => ({ id: idLinea(l.metodo, null), metodo: l.metodo, tarjetaTipo: null, monto: l.monto }))
+        );
+      } else if (inicial.metodo) {
+        setSelectedPayment(inicial.metodo);
+      }
+      setPlazoCobro(inicial.plazoId);
+    },
+    [cargarEdicion, reiniciarPago, customers, modulos.permite_credito_fiado, pagosDiferidos]
+  );
+  const { cobro: cobroPedido, terminar: terminarCobro } = useCobroPedido(
+    usuarioContexto || null,
+    !loadingProducts && carritoRestaurado,
+    cargarCobroPedido
+  );
+  const salirDeCobroPedido = () => {
+    terminarCobro();
+    setPlazoCobro(null);
+    setClienteSinRegistrar(null);
+    clearCart();
+    setSelectedCustomer("none");
+    setSelectedPayment("");
+    setMontoRecibido("");
+  };
+  // El plazo solo se pide cuando el cobro incluye crédito/fiado y el negocio configuró plazos.
+  const mostrarPlazo =
+    Boolean(cobroPedido) &&
+    pagosDiferidos.length > 0 &&
+    (dividido ? lineasPago.some((l) => l.metodo === "CREDITO") : selectedPayment === "CREDITO");
   const salirDeEdicion = useCallback(() => {
     terminarEdicion();
     clearCart();
@@ -1138,6 +1195,9 @@ export default function POSPage() {
     if (correccion && selectedPayment === "TARJETA_TERMINAL") {
       fallar(tc("noTerminal"));
     }
+    if (cobroPedido && (selectedPayment === "TARJETA_TERMINAL" || lealtad.tarjeta)) {
+      fallar(tCobro(lealtad.tarjeta ? "loyalty" : "noTerminal"));
+    }
 
     if (selectedPayment === "TARJETA_TERMINAL") {
       // El ticket es lo que se manda a cobrar; se abre cuando Mercado Pago
@@ -1218,7 +1278,14 @@ export default function POSPage() {
             motivo: correccion.motivo,
             idempotencyKey: crypto.randomUUID(),
           })
-        : await completeSale({
+        : cobroPedido
+          ? await cobrarPedidoPos({
+              ...cobro,
+              pedidoId: cobroPedido.pedidoId,
+              plazoId: mostrarPlazo ? plazoCobro : null,
+              idempotencyKey: crypto.randomUUID(),
+            })
+          : await completeSale({
             ...cobro,
             // Con tarjeta: misma venta + sello o canje (`complete_sale_lealtad`).
             // Con terminal no llega aqui (`startTerminalSale`), sin sello.
@@ -1229,6 +1296,13 @@ export default function POSPage() {
             prestada: lealtad.prestada,
             usarCupon: lealtad.usarCupon,
           })) as { id?: string; lealtad?: EstadoTarjeta; cancelacion?: RespuestaCancelacion } | null;
+
+      if (cobroPedido) {
+        terminarCobro();
+        setPlazoCobro(null);
+        setClienteSinRegistrar(null);
+        toast.success(tCobro("done", { folio: cobroPedido.folio }));
+      }
 
       if (correccion) {
         const numeroOriginal = correccion.numero;
@@ -1506,6 +1580,38 @@ export default function POSPage() {
             </Button>
           </div>
         )}
+        {cobroPedido && (
+          <div
+            role="status"
+            className="flex shrink-0 items-center gap-2 rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200"
+          >
+            <span className="min-w-0 flex-1">{tCobro("banner", { folio: cobroPedido.folio })}</span>
+            <Button variant="ghost" size="sm" className="h-7 shrink-0 text-xs" onClick={salirDeCobroPedido}>
+              {tCobro("exit")}
+            </Button>
+          </div>
+        )}
+        {cobroPedido && clienteSinRegistrar && (
+          <div
+            role="status"
+            className="flex shrink-0 flex-wrap items-center gap-2 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200"
+          >
+            <span className="min-w-0 flex-1">
+              {tCobro("clientNotFound", { nombre: clienteSinRegistrar.nombre, telefono: clienteSinRegistrar.telefono })}
+            </span>
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 shrink-0 text-xs"
+              onClick={() => {
+                setNuevoClienteVersion((v) => v + 1);
+                setShowNewCustomerDialog(true);
+              }}
+            >
+              {tCobro("createClient")}
+            </Button>
+          </div>
+        )}
         {correccion && (
           <div
             role="status"
@@ -1679,7 +1785,7 @@ export default function POSPage() {
 
       {!edicion && (
         <GuardarPedidoDialog
-          key={aperturaPedido}
+          key={`guardar-pedido-${aperturaPedido}`}
           tenantId={tenantId ?? ""}
           items={items}
           cliente={selectedCustomerObj ? { nombre: selectedCustomerObj.nombre, telefono: selectedCustomerObj.telefono ?? null } : null}
@@ -1713,6 +1819,10 @@ export default function POSPage() {
         onMontoRecibidoChange={setMontoRecibido}
         cambio={cambio}
         pagosDivididos={pagosDivididosProps}
+        plazos={pagosDiferidos}
+        mostrarPlazo={mostrarPlazo}
+        plazoId={plazoCobro}
+        onPlazo={setPlazoCobro}
         processingSale={processingSale}
         motivoBloqueo={motivoBloqueo}
         onCobrar={handleCompleteSale}
@@ -1814,11 +1924,14 @@ export default function POSPage() {
       />
 
       <NewCustomerDialog
+        key={`nuevo-cliente-${nuevoClienteVersion}`}
         open={showNewCustomerDialog}
         onOpenChange={setShowNewCustomerDialog}
         tenantId={tenantId}
+        inicial={clienteSinRegistrar}
         onCreated={(customer) => {
           seleccionarCliente(customer.id);
+          setClienteSinRegistrar(null);
           void refetchCustomers();
         }}
       />

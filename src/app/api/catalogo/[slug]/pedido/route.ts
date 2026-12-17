@@ -83,7 +83,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
   }
 
   const supabase = createSupabaseServiceRoleClient();
-  const { data, error } = await supabase.rpc("crear_pedido_publico", {
+  const argumentos = {
     p_slug: slug,
     p_nombre: limpiarNombre(datos.nombre),
     p_telefono: telefono,
@@ -95,7 +95,15 @@ export async function POST(request: Request, { params }: { params: Promise<{ slu
       variante_id: i.varianteId ?? null,
       cantidad: i.cantidad,
     })),
-  });
+  };
+  // Con método de pago preferido va la función v2 (182); sin él, la de siempre (pestañas viejas).
+  const { data, error } = datos.pago
+    ? await supabase.rpc("crear_pedido_publico_v2", {
+        ...argumentos,
+        p_pago: datos.pago,
+        p_plazo_id: datos.pago === "DIFERIDO" ? (datos.plazoId ?? null) : null,
+      })
+    : await supabase.rpc("crear_pedido_publico", argumentos);
   if (error) {
     const conocido = mensajeDeErrorPedido(error.message);
     if (!conocido) console.error("[catalogo/pedido] fallo crear_pedido_publico:", error.message);

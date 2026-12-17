@@ -73,6 +73,10 @@ export const esquemaPedidoPublico = z.object({
     )
     .min(1)
     .max(MAX_RENGLONES_PEDIDO),
+  /** Método de pago preferido (182). Ausente = el catálogo no pregunta (pedidos de antes). */
+  pago: z.enum(["EFECTIVO", "TRANSFERENCIA", "TARJETA", "DIFERIDO"]).optional(),
+  /** Plazo elegido si el pago es «a plazo»; el servidor lo valida contra la configuración del negocio. */
+  plazoId: z.string().max(40).nullable().optional(),
   acepto: z.literal(true),
   token: z.string().max(4096).nullable().optional(),
   /** Campo trampa: invisible para una persona; un bot lo llena. */
@@ -119,6 +123,10 @@ const MENSAJES: [RegExp, string, number][] = [
   [/vacio o es demasiado grande/i, "Tu pedido está vacío o es demasiado grande.", 400],
   [/cantidades/i, "Revisa las cantidades de tu pedido.", 400],
   [/recoges o te lo llevan/i, "Elige si recoges o te lo llevan.", 400],
+  [/adelanto_sin_datos/i, "El negocio aún no tiene sus datos de transferencia para el adelanto. Elige otra forma de pago.", 400],
+  [/metodo_no_disponible_entrega/i, "A domicilio solo se paga por transferencia. Elige otra forma de pago o recoge tu pedido.", 400],
+  [/metodo_no_disponible/i, "Ese método de pago ya no está disponible. Elige otro.", 400],
+  [/plazo_no_disponible/i, "Ese plazo ya no está disponible. Elige otro.", 400],
 ];
 
 export function mensajeDeErrorPedido(mensajeBase: string | null | undefined): { mensaje: string; status: number } | null {

@@ -27,6 +27,12 @@ export interface CatalogoEncabezado {
   recibir_pedidos?: boolean;
   /** Costo de envío a domicilio (144): null/ausente = el negocio lo confirma; 0 = gratis. */
   costo_envio?: number | null;
+  /** Métodos que el cliente puede preferir (182). Ausente o vacío = no se pregunta. */
+  metodos_pago?: string[];
+  /** % del adelanto a domicilio con «Pago a plazo» (184). Ausente = 30. */
+  adelanto_porcentaje?: number;
+  /** Plazos del negocio para «Pago a plazo» (182). */
+  plazos_diferidos?: { id: string; nombre: string; dias: number }[];
   total: number;
   /** Subcategorías (179) de cada categoría, solo las que tienen productos visibles. Ausente = ninguna. */
   categorias: { nombre: string; total: number; subcategorias?: { nombre: string; total: number }[] }[];
@@ -96,6 +102,12 @@ export interface CatalogoConfig {
   costo_envio: number | null;
   /** Días para recoger el pedido (146); NULL = no se muestra. */
   plazo_retiro_dias: number | null;
+  /** Métodos de pago que se preguntan al cliente (182); NULL/vacío = no se pregunta. */
+  metodos_pago: string[] | null;
+  /** Datos para pagar por transferencia (182); solo se muestran a quien tiene el código del pedido. */
+  instrucciones_transferencia: string | null;
+  /** Adelanto por transferencia de «Pago a plazo» a domicilio, en % del total (184). */
+  adelanto_porcentaje: number;
 }
 
 /** Ajustes de un producto en el catálogo (tabla `catalogo_productos`, 125). */
@@ -130,6 +142,14 @@ export interface PedidoPublico {
   /** Días para recoger el pedido (catálogo, 146); null = no se muestra. */
   plazo_retiro_dias: number | null;
   mensaje_cliente: string | null;
+  /** Preferencia de pago del cliente (182); null = no eligió. */
+  pago_preferido?: string | null;
+  pago_plazo_nombre?: string | null;
+  pago_plazo_dias?: number | null;
+  /** Solo si pidió transferencia (182). */
+  instrucciones_transferencia?: string | null;
+  /** Monto del adelanto (184); null si no aplica o el negocio no muestra precios. */
+  pago_adelanto?: number | null;
   /** NULL si el negocio no muestra precios. */
   total: number | null;
   eventos: { etiqueta: string; color: string | null; tipo: string; en: string }[];

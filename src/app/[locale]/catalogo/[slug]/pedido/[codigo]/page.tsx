@@ -10,6 +10,7 @@ import { costoEnvioDeBase, textoEnvio, totalConEnvio } from "@/features/catalogo
 import { monedaDe } from "@/lib/money";
 import { formatearCantidad } from "@/lib/unidades";
 import { urlWhatsApp } from "@/lib/whatsapp";
+import { ETIQUETA_METODO_CLIENTE, type MetodoPagoCatalogo } from "@/features/catalogo/metodos-pago";
 
 /**
  * Seguimiento de un pedido del catálogo (141-146), estilo «Progreso del pedido». Público y SIN cuenta: el código de 12
@@ -101,6 +102,31 @@ export default async function SeguimientoPedidoPage({ params }: Props) {
 
           {pedido.entrega === "domicilio" && envio !== null && !cerrado && (
             <p className="text-sm text-slate-600">{textoEnvio(envio, moneda)}</p>
+          )}
+          {pedido.pago_preferido && (
+            <div className="rounded-xl bg-slate-100 px-4 py-3 text-left text-sm">
+              {pedido.pago_preferido === "DIFERIDO" ? (
+                <>
+                  <p>
+                    Pago a plazo solicitado: <strong>{pedido.pago_plazo_nombre ?? "—"}</strong>. {pedido.negocio} lo confirmará.
+                  </p>
+                  {pedido.entrega === "domicilio" && pedido.pago_adelanto != null && (
+                    <p className="mt-2">
+                      Adelanto por transferencia antes de la entrega:{" "}
+                      <strong>{formatearPrecio(pedido.pago_adelanto, moneda)}</strong>.
+                    </p>
+                  )}
+                </>
+              ) : (
+                <p>
+                  Forma de pago: <strong>{ETIQUETA_METODO_CLIENTE[pedido.pago_preferido as MetodoPagoCatalogo] ?? pedido.pago_preferido}</strong>
+                  {pedido.pago_preferido === "TARJETA" ? ". Se cobra al recibir." : pedido.pago_preferido === "EFECTIVO" ? ". Se paga al recibir." : "."}
+                </p>
+              )}
+              {pedido.instrucciones_transferencia && (
+                <p className="mt-2 whitespace-pre-line rounded-lg bg-white px-3 py-2 text-slate-800">{pedido.instrucciones_transferencia}</p>
+              )}
+            </div>
           )}
           {pedido.mensaje_cliente && (
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900">{pedido.mensaje_cliente}</p>

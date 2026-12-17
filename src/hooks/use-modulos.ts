@@ -15,6 +15,7 @@ import {
   normalizarTicketConfig,
 } from "@/features/pos/ticket-config";
 import type { TicketConfig } from "@/lib/types/database";
+import { plazosDeConfig, type PlazoDiferido } from "@/features/pedidos/pagos-diferidos";
 
 /**
  * Modulos activos del negocio (ver `@/lib/modulos`).
@@ -42,6 +43,9 @@ interface ModulosStore {
   cargar: (tenantId: string) => Promise<void>;
   setModulo: (clave: ClaveModulo, valor: boolean) => void;
   setTerminalExterna: (valor: boolean) => void;
+  /** `pos_config.pagos_diferidos` normalizado: los plazos que ofrece el negocio en los pedidos. */
+  pagosDiferidos: PlazoDiferido[];
+  setPagosDiferidos: (valor: PlazoDiferido[]) => void;
   /** `configuracion_json.ticket_config` normalizado. Por defecto, el ticket de siempre. */
   ticketConfig: TicketConfig;
   setTicketConfig: (valor: TicketConfig) => void;
@@ -51,6 +55,7 @@ const useModulosStore = create<ModulosStore>((set, get) => ({
   tenantId: null,
   modulos: TODOS_ENCENDIDOS,
   terminalExterna: null,
+  pagosDiferidos: [],
   temaPanel: null,
   ticketConfig: TICKET_CONFIG_DEFAULT,
   cargando: false,
@@ -66,7 +71,7 @@ const useModulosStore = create<ModulosStore>((set, get) => ({
         .maybeSingle();
       const json = (data?.configuracion_json ?? null) as {
         modulos_activos?: unknown;
-        pos_config?: { terminal_externa?: unknown } | null;
+        pos_config?: { terminal_externa?: unknown; pagos_diferidos?: unknown } | null;
         ticket_config?: unknown;
         tema_panel?: unknown;
       } | null;
@@ -74,6 +79,7 @@ const useModulosStore = create<ModulosStore>((set, get) => ({
         tenantId,
         modulos: normalizarModulos(json?.modulos_activos),
         terminalExterna: json?.pos_config?.terminal_externa === true,
+        pagosDiferidos: plazosDeConfig(json?.pos_config?.pagos_diferidos),
         temaPanel: json?.tema_panel === "symvora" ? "symvora" : null,
         ticketConfig: normalizarTicketConfig(json?.ticket_config),
       });
@@ -86,6 +92,7 @@ const useModulosStore = create<ModulosStore>((set, get) => ({
   },
   setModulo: (clave, valor) => set((s) => ({ modulos: { ...s.modulos, [clave]: valor } })),
   setTerminalExterna: (valor) => set({ terminalExterna: valor }),
+  setPagosDiferidos: (valor) => set({ pagosDiferidos: valor }),
   setTicketConfig: (valor) => set({ ticketConfig: valor }),
 }));
 
@@ -94,11 +101,13 @@ export function useModulos() {
   const {
     modulos,
     terminalExterna,
+    pagosDiferidos,
     temaPanel,
     ticketConfig,
     cargar,
     setModulo,
     setTerminalExterna,
+    setPagosDiferidos,
     setTicketConfig,
   } = useModulosStore();
 
@@ -109,5 +118,5 @@ export function useModulos() {
   // Ya cargó la configuración de ESTE negocio (no el valor por defecto de antes).
   const listoTema = useModulosStore((s) => s.tenantId !== null && s.tenantId === tenantId && !s.cargando);
 
-  return { modulos, setModulo, terminalExterna, setTerminalExterna, temaPanel, listoTema, ticketConfig, setTicketConfig };
+  return { modulos, setModulo, terminalExterna, setTerminalExterna, pagosDiferidos, setPagosDiferidos, temaPanel, listoTema, ticketConfig, setTicketConfig };
 }

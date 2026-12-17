@@ -46,6 +46,12 @@ interface CobroDialogProps {
 
   pagosDivididos?: PagosDivididosProps;
 
+  /** Cobro de un pedido (185): plazo del pago diferido, si hay crédito y el negocio tiene plazos. */
+  plazos?: { id: string; nombre: string; dias: number }[];
+  mostrarPlazo?: boolean;
+  plazoId?: string | null;
+  onPlazo?: (id: string | null) => void;
+
   processingSale: boolean;
   motivoBloqueo: MotivoBloqueo | null;
   /** Registra la venta: se resuelve si quedó y se rechaza si no. */
@@ -61,6 +67,39 @@ interface CobroDialogProps {
  * Total y «Cobrar» siempre a la vista; cerrar esta ventana no pierde nada.
  * Se confirma deslizando (como antes), con «Esc» se cierra.
  */
+/** Plazo del pago diferido de un pedido cobrado en el POS (185). Opcional: sin plazo es un fiado normal. */
+function SelectorPlazo({
+  plazos,
+  plazoId,
+  onPlazo,
+}: {
+  plazos: { id: string; nombre: string; dias: number }[];
+  plazoId: string | null;
+  onPlazo?: (id: string | null) => void;
+}) {
+  const t = useTranslations("pos.pedido.charge");
+  return (
+    <div className="mt-2 space-y-1">
+      <label htmlFor="cobro-plazo" className="text-xs font-medium text-muted-foreground">
+        {t("plazoLabel")}
+      </label>
+      <select
+        id="cobro-plazo"
+        value={plazoId ?? ""}
+        onChange={(e) => onPlazo?.(e.target.value || null)}
+        className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+      >
+        <option value="">{t("plazoNone")}</option>
+        {plazos.map((p) => (
+          <option key={p.id} value={p.id}>
+            {`${p.nombre} · ${p.dias} días`}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 export function CobroDialog({
   open,
   onOpenChange,
@@ -77,6 +116,10 @@ export function CobroDialog({
   onMontoRecibidoChange,
   cambio,
   pagosDivididos,
+  plazos = [],
+  mostrarPlazo = false,
+  plazoId = null,
+  onPlazo,
   processingSale,
   motivoBloqueo,
   onCobrar,
@@ -130,6 +173,7 @@ export function CobroDialog({
             >
               {t("pos.split.back")}
             </Button>
+            {mostrarPlazo && <SelectorPlazo plazos={plazos} plazoId={plazoId} onPlazo={onPlazo} />}
           </div>
         ) : (
           <div>
@@ -152,6 +196,8 @@ export function CobroDialog({
                 ) : null
               }
             />
+
+            {mostrarPlazo && <SelectorPlazo plazos={plazos} plazoId={plazoId} onPlazo={onPlazo} />}
 
             {selectedPayment === "TARJETA" && pagosDivididos && (
               <SelectorTipoTarjeta

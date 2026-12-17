@@ -1,4 +1,5 @@
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import type { PagoServidor } from "@/features/pos/pagos-divididos";
 import { leerPorTramos } from "@/lib/leer-por-tramos";
 import { costoEnvioDeBase } from "@/features/catalogo/envio";
 import type { EstadoBase, EstadoPropio, LealtadPedidoRpc, Pedido } from "./types";
@@ -10,7 +11,7 @@ import type { EstadoBase, EstadoPropio, LealtadPedidoRpc, Pedido } from "./types
  */
 
 const COLUMNAS =
-  "id, folio, codigo_seguimiento, cliente_nombre, cliente_telefono, entrega, direccion, nota, estado, estado_id, estado_nombre, estado_color, pagado, pagado_en, metodo_pago, total, costo_envio, mensaje_cliente, nota_interna, origen, venta_id, creado_en, tarjeta_lealtad_id, lealtad_canjear, lealtad_canjear_puntos, lealtad_prestada, lealtad_usar_cupon, pedido_items(id, producto_id, variante_id, nombre, variante, unidad, cantidad, precio_unitario, descuento)";
+  "id, folio, codigo_seguimiento, cliente_id, cliente_nombre, cliente_telefono, entrega, direccion, nota, estado, estado_id, estado_nombre, estado_color, pagado, pagado_en, metodo_pago, total, costo_envio, mensaje_cliente, nota_interna, origen, venta_id, creado_en, diferido_id, diferido_nombre, diferido_dias, diferido_vence_en, pago_preferido, pago_plazo_id, pago_plazo_nombre, pago_plazo_dias, pago_adelanto, tarjeta_lealtad_id, lealtad_canjear, lealtad_canjear_puntos, lealtad_prestada, lealtad_usar_cupon, pedido_items(id, producto_id, variante_id, nombre, variante, unidad, cantidad, precio_unitario, descuento)";
 
 /** Los estados BASE del motor (migración 146). */
 const ESTADOS_BASE: readonly EstadoBase[] = ["nuevo", "confirmado", "en_curso", "entregado", "cancelado"];
@@ -146,6 +147,26 @@ export async function registrarPagoPedido(
         p_metodo_pago: metodoPago,
         p_acepta_diferencia: aceptaDiferencia,
       });
+  if (error) throw error;
+}
+
+/**
+ * Cobro con varias formas de pago y/o pago diferido (migración 181). Un tramo
+ * CREDITO es el diferido: `plazoId` es el plazo que eligió el negocio. El
+ * servidor valida el plazo y el cliente, y vuelve a cuadrar los montos.
+ */
+export async function registrarPagoPedidoDividido(
+  id: string,
+  pagos: PagoServidor[],
+  aceptaDiferencia = false,
+  plazoId: string | null = null
+): Promise<void> {
+  const { error } = await createSupabaseBrowserClient().rpc("registrar_pago_pedido_v2", {
+    p_id: id,
+    p_pagos: pagos,
+    p_acepta_diferencia: aceptaDiferencia,
+    p_plazo_id: plazoId,
+  });
   if (error) throw error;
 }
 

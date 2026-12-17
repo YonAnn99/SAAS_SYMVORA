@@ -74,6 +74,9 @@ export function useConfigCatalogo() {
             recibir_pedidos: false,
             costo_envio: null,
             plazo_retiro_dias: null,
+            metodos_pago: null,
+            instrucciones_transferencia: null,
+            adelanto_porcentaje: 30,
           }
         );
       } catch {

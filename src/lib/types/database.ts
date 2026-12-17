@@ -1548,7 +1548,16 @@ export interface TenantConfiguracion {
   permite_credito_fiado: boolean;
 }
 
+/** Plazo de pago diferido que configura el negocio (Configuración → Métodos de pago). */
+export interface PlazoDiferidoConfig {
+  id: string;
+  nombre: string;
+  dias: number;
+}
+
 export interface POSConfig {
+  /** Plazos de «Pagos diferidos» de los pedidos (ver features/pedidos/pagos-diferidos.ts). */
+  pagos_diferidos?: PlazoDiferidoConfig[];
   teclado_rapido: boolean;
   lector_barras: boolean;
   impresion_automatica: boolean;

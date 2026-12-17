@@ -535,6 +535,9 @@ export function CatalogoVista({
           color={color}
           recibirPedidos={Boolean(encabezado.recibir_pedidos)}
           costoEnvio={encabezado.costo_envio}
+          metodosPago={encabezado.metodos_pago ?? []}
+          adelantoPorcentaje={encabezado.adelanto_porcentaje ?? 30}
+          plazosDiferidos={encabezado.plazos_diferidos ?? []}
           vistaPrevia={vistaPrevia}
           lineas={lineas}
           despachar={despachar}
@@ -794,6 +797,9 @@ function HojaCarrito({
   color,
   recibirPedidos,
   costoEnvio,
+  metodosPago,
+  adelantoPorcentaje,
+  plazosDiferidos,
   vistaPrevia,
   lineas,
   despachar,
@@ -807,6 +813,10 @@ function HojaCarrito({
   recibirPedidos: boolean;
   /** Costo de envío a domicilio (144). */
   costoEnvio?: number | null;
+  /** Métodos de pago que el negocio pregunta (182). Vacío = no se pregunta. */
+  metodosPago: string[];
+  adelantoPorcentaje: number;
+  plazosDiferidos: { id: string; nombre: string; dias: number }[];
   vistaPrevia: boolean;
   lineas: LineaPedido[];
   despachar: React.Dispatch<Parameters<typeof reducirPedido>[1]>;
@@ -880,6 +890,9 @@ function HojaCarrito({
               lineas={lineas}
               color={color}
               costoEnvio={costoEnvio}
+              metodosPago={metodosPago}
+              adelantoPorcentaje={adelantoPorcentaje}
+              plazosDiferidos={plazosDiferidos}
               subtotal={estimado}
               moneda={moneda}
               onEnviado={() => {

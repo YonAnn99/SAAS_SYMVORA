@@ -242,6 +242,54 @@ export async function corregirVenta(
 }
 
 /**
+ * Cobra un pedido desde el Punto de Venta (migración 185): el carrito del pedido se cobra con el método,
+ * el cliente y el plazo que elija el cajero, en UNA transacción (`cobrar_pedido_pos`). Un choque de
+ * concurrencia revierte todo, así que el reintento es seguro; la clave evita cobrar dos veces.
+ */
+export async function cobrarPedidoPos(
+  params: Omit<CompleteSaleParams, "tarjetaLealtadId" | "canjearPremio" | "fechaVenta" | "dinamicas" | "canjearPuntos" | "prestada" | "usarCupon"> & {
+    pedidoId: string;
+    /** Plazo del pago diferido (opcional): el id de `pagos_diferidos` del negocio. */
+    plazoId?: string | null;
+  }
+) {
+  const supabase = createSupabaseBrowserClient();
+  const llamar = () =>
+    supabase.rpc("cobrar_pedido_pos", {
+      p_pedido_id: params.pedidoId,
+      p_tenant_id: params.tenantId,
+      p_usuario_id: params.userId,
+      p_cliente_id: params.clienteId,
+      p_metodo_pago: params.metodoPago,
+      p_items: params.items.map((item) => ({
+        productId: item.productId,
+        varianteId: item.varianteId ?? null,
+        cantidad: item.cantidad,
+        descuento: item.descuento,
+        ...(item.insumos ? { insumos: insumosParaRpc(item.insumos) } : {}),
+      })),
+      p_include_iva: params.includeIva,
+      p_notas: params.notas || null,
+      p_monto_recibido: params.montoRecibido ?? null,
+      p_idempotency_key: params.idempotencyKey ?? null,
+      p_caja_id: params.cajaId ?? null,
+      p_total_cobrado: params.totalCobrado ?? null,
+      p_lista_precio_id: params.listaPrecioId ?? null,
+      p_pagos: params.pagos && params.pagos.length > 0 ? params.pagos : null,
+      p_plazo_id: params.plazoId ?? null,
+    });
+
+  let { data: venta, error } = await llamar();
+  for (let intento = 1; error && esChoqueDeConcurrencia(error) && intento <= 2; intento++) {
+    await new Promise((r) => setTimeout(r, 100 * intento + Math.random() * 150));
+    ({ data: venta, error } = await llamar());
+  }
+  if (error) throw error;
+  if (!venta) throw new Error("Error al procesar la venta");
+  return venta;
+}
+
+/**
  * Tras una venta con tarjeta de lealtad, actualiza su pase de Google Wallet
  * (sellos y aviso al telefono). Sin `await` y sin errores hacia arriba: la venta
  * y el ticket nunca esperan a Google. `keepalive` deja terminar la peticion
