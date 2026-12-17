@@ -179,8 +179,9 @@ describe("correo del corte: cobrado por otros métodos", () => {
     expect(html).toContain("Transferencia");
     expect(html).toContain("Total otros medios");
     expect(html).toContain("Total vendido (todos los medios)");
-    expect(html).not.toContain("Tarjeta débito");
-    expect(html).not.toContain("A crédito / fiado");
+    // Los métodos en cero también salen (con $0.00).
+    expect(html).toContain("Tarjeta débito");
+    expect(html).toContain("A crédito / fiado");
   });
 
   it("el saldo esperado sigue siendo solo efectivo: los otros métodos no suman", () => {
@@ -191,13 +192,20 @@ describe("correo del corte: cobrado por otros métodos", () => {
     expect(html).toContain("Total vendido (todos los medios): <strong>$9,061.00</strong>");
   });
 
-  it("sin desglose, o con todo en cero, el correo no cambia", () => {
+  it("sin desglose (cierres viejos) el correo no muestra el bloque", () => {
     const sin = construirCorreoCierreCaja(base).html;
+    expect(sin).not.toContain("Cobrado por otros medios");
+  });
+
+  it("con desglose muestra todos los métodos, también en cero", () => {
     const ceros = construirCorreoCierreCaja({
       ...base,
       totalesMetodo: { ...totales, tarjetaOtra: 0, transferencia: 0 },
     }).html;
-    expect(sin).not.toContain("Cobrado por otros medios");
-    expect(ceros).not.toContain("Cobrado por otros medios");
+    expect(ceros).toContain("Cobrado por otros medios");
+    expect(ceros).toContain("Tarjeta débito");
+    expect(ceros).toContain("Tarjeta crédito");
+    expect(ceros).toContain("Transferencia");
+    expect(ceros).toContain("A crédito / fiado");
   });
 });

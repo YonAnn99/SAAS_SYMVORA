@@ -18,13 +18,12 @@ export function DesgloseMetodos({ totales, className }: { totales: TotalesMetodo
     [t("transfer"), totales.transferencia],
     [t("onCredit"), totales.credito],
   ];
-  const visibles = filas.filter(([, monto]) => monto > 0);
-  if (visibles.length === 0) return null;
+  // Siempre todos los métodos, también en cero: el corte debe mostrar cómo quedó cada uno.
   return (
     <div className={className} data-testid="desglose-metodos">
       <p className="mb-1 text-xs font-medium text-muted-foreground">{t("title")}</p>
       <dl className="space-y-0.5 text-xs">
-        {visibles.map(([nombre, monto]) => (
+        {filas.map(([nombre, monto]) => (
           <div key={nombre} className="flex justify-between">
             <dt className="text-muted-foreground">{nombre}</dt>
             <dd className="font-mono">{formatear(monto)}</dd>

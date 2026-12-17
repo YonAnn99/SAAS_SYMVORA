@@ -1585,8 +1585,7 @@ function bloqueOtrosMetodos(
     ["Transferencia", totales.transferencia],
     ["A crédito / fiado", totales.credito],
   ];
-  const filas = todas.filter(([, monto]) => monto > 0);
-  if (filas.length === 0) return "";
+  const filas = todas;
   const otros = totalNoEfectivo(totales);
   const celda = (texto: string, estilo = "") =>
     `<tr><td style="font-size:14px;color:${BRAND.body};padding:4px 0;${estilo}">${texto}</td></tr>`;
