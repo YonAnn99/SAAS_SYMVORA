@@ -5,8 +5,6 @@ import { Loader2, RefreshCw } from "lucide-react";
 import { useRouter } from "@/i18n/navigation";
 import { cambioDeTarjeta, type VistaTarjeta } from "../lealtad";
 
-/** Al volver a la pestaña no se recarga mas de una vez en este lapso. */
-const ESPERA_RECARGA_MS = 10_000;
 const COLORES_CONFETI = ["#F59E0B", "#10B981", "#3B82F6", "#EC4899", "#8B5CF6"];
 
 function leerVista(codigo: string): VistaTarjeta | null {
@@ -66,8 +64,9 @@ function lanzarConfeti(acento: string) {
  * si hay nuevos, los hace rebotar; al completar la tarjeta, confeti y el aviso
  * del premio salta. Con "reducir movimiento" del sistema solo hay un destello.
  *
- * "Actualizar" (y volver a la pestaña) vuelve a pedir la tarjeta al servidor:
- * en el mostrador, el cliente la ve cambiar al momento de cobrar.
+ * "Actualizar mis sellos" vuelve a pedir la tarjeta al servidor. No se recarga
+ * sola al volver a la pestaña: en celulares con red inestable esa recarga
+ * fallaba sin control ("Load failed") y llegaba a Sentry.
  */
 export function TarjetaViva({
   codigo,
@@ -88,7 +87,6 @@ export function TarjetaViva({
 }) {
   const router = useRouter();
   const ref = useRef<HTMLDivElement>(null);
-  const ultimaRecarga = useRef(0);
   // La transicion termina cuando llega la tarjeta nueva, cambie o no.
   const [recargando, iniciar] = useTransition();
 
@@ -132,22 +130,7 @@ export function TarjetaViva({
     }
   }, [codigo, sellos, canjes, meta, acento]);
 
-  const recargar = () => {
-    ultimaRecarga.current = Date.now();
-    iniciar(() => router.refresh());
-  };
-
-  // De vuelta a la pestaña (p. ej. tras pagar en caja): trae los sellos al dia.
-  useEffect(() => {
-    const alVolver = () => {
-      if (document.visibilityState !== "visible") return;
-      if (Date.now() - ultimaRecarga.current < ESPERA_RECARGA_MS) return;
-      ultimaRecarga.current = Date.now();
-      router.refresh();
-    };
-    document.addEventListener("visibilitychange", alVolver);
-    return () => document.removeEventListener("visibilitychange", alVolver);
-  }, [router]);
+  const recargar = () => iniciar(() => router.refresh());
 
   return (
     <div ref={ref} className="flex w-full flex-col items-center gap-3">
