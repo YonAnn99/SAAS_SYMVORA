@@ -17,6 +17,7 @@ export async function imprimirTicketVenta({
   metodoPagoTexto,
   logoUrl,
   ticketConfig = TICKET_CONFIG_DEFAULT,
+  conGesto = false,
 }: {
   config: ConfigImpresora;
   receipt: SaleReceipt;
@@ -24,6 +25,8 @@ export async function imprimirTicketVenta({
   metodoPagoTexto: string;
   logoUrl?: string | null;
   ticketConfig?: TicketConfig;
+  /** Un toque del usuario (boton Imprimir): puede abrir el selector de impresora. */
+  conGesto?: boolean;
 }): Promise<void> {
   // Sin logo en la configuración no se descarga ni se convierte la imagen.
   const logo = ticketConfig.mostrarLogo ? await logoParaTicket(logoUrl, config.ancho) : null;
@@ -35,9 +38,10 @@ export async function imprimirTicketVenta({
     logo,
     ticketConfig,
   });
-  await imprimirBytes(datos);
+  await imprimirBytes(datos, conGesto);
 }
 
 export async function imprimirPrueba(config: ConfigImpresora, negocio: string): Promise<void> {
-  await imprimirBytes(ticketPruebaEscPos(config.ancho, negocio));
+  // La prueba sale de un boton: hay toque, puede abrir el selector.
+  await imprimirBytes(ticketPruebaEscPos(config.ancho, negocio), true);
 }

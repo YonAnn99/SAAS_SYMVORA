@@ -2412,6 +2412,8 @@
       "desc": "With the printer connected, the receipt prints right at checkout, with no print dialog. It's saved on <b>this device</b>: for a cashier's register, sign in once on that device and connect it here.",
       "fallbackName": "Printer",
       "connectAnother": "Connect another or reconnect",
+      "reconnect": "Reconnect",
+      "reconnectFailed": "Couldn't reconnect on its own. Use “Connect” below and pick it again.",
       "connectVia": "Connect via",
       "unsupported": "This browser can't connect printers directly (on iPhone, iPad and Firefox). The receipt will print with the normal print dialog. On Android or PC use Chrome or Edge.",
       "paperWidth": "Paper width",

@@ -55,7 +55,9 @@ export function TicketReceipt({
   const [impreso, setImpreso] = useState<string | null>(null);
   const autoHecho = useRef<string | null>(null);
 
-  const imprimirDirecto = async () => {
+  // `conGesto`: true solo con el boton Imprimir. La impresion automatica al
+  // cobrar no tiene toque, así que nunca abre el selector del navegador.
+  const imprimirDirecto = async (conGesto = false) => {
     if (!receipt || !impresora.config) return;
     setImprimiendo(true);
     try {
@@ -66,6 +68,7 @@ export function TicketReceipt({
         metodoPagoTexto: t(clavePagoI18n(receipt.paymentMethod)),
         logoUrl: tenantLogo,
         ticketConfig,
+        conGesto,
       });
       setImpreso(receipt.reference ?? "impreso");
     } catch {
@@ -79,7 +82,7 @@ export function TicketReceipt({
   };
 
   const imprimir = () => {
-    if (directo) void imprimirDirecto();
+    if (directo) void imprimirDirecto(true);
     else window.print();
   };
 

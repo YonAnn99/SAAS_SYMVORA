@@ -39,7 +39,9 @@ export function useCerrarSesion() {
 
   const cerrarSesion = async () => {
     const supabase = createSupabaseBrowserClient();
-    await supabase.auth.signOut();
+    // Solo este dispositivo: sin `scope`, Supabase cierra TODAS las sesiones de la cuenta
+    // (celular, tablet, otras pestañas) y sus refresh tokens dejan de servir.
+    await supabase.auth.signOut({ scope: "local" });
     vaciarCache();
     vaciarCarritoGuardado();
     router.push("/login");

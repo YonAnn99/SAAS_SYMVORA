@@ -21,6 +21,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useCurrentTenant } from "@/hooks/use-current-tenant";
 import type { TipoConexion } from "../impresora/conexiones";
 import { imprimirPrueba } from "../impresora/imprimir-ticket";
+import { reconectarImpresoraGuardada } from "../impresora/use-impresora";
 import {
   ajustarImpresora,
   conectarImpresora,
@@ -48,6 +49,13 @@ export function ImpresoraConfig() {
     } catch {
       toast.error(t("connectError"));
     }
+  };
+
+  // Reabre la guardada SIN selector. Si no puede, el selector necesita un toque:
+  // por eso el aviso manda a «Conectar», que sí va en un clic.
+  const reconectar = async () => {
+    const ok = await reconectarImpresoraGuardada();
+    if (!ok) toast.error(t("reconnectFailed"));
   };
 
   const prueba = async () => {
@@ -90,6 +98,11 @@ export function ImpresoraConfig() {
                 {t(`states.${estado}`)}
                 {mensaje ? ` · ${mensaje}` : ""}
               </p>
+              {(estado === "desconectada" || estado === "error") && (
+                <Button size="sm" variant="outline" className="mt-2 h-8" onClick={() => void reconectar()}>
+                  {t("reconnect")}
+                </Button>
+              )}
             </div>
           )}
 

@@ -5,6 +5,7 @@ import {
 } from "@/lib/supabase/server.server";
 import type { UserRole } from "@/lib/types/database";
 import { DEMO_USER_EMAIL } from "@/lib/supabase/demo-guard";
+import { esSesionPerdida, reportarSesionPerdida } from "@/lib/supabase/sesion-perdida";
 
 interface TenantAccessOptions {
   tenantId?: string;
@@ -35,6 +36,9 @@ export async function requireTenantAccess(
   } = await userClient.auth.getUser();
 
   if (userError || !user) {
+    if (userError && esSesionPerdida(userError)) {
+      reportarSesionPerdida("api", new URL(request.url).pathname, userError);
+    }
     return {
       ok: false,
       response: NextResponse.json({ error: "No autenticado" }, { status: 401 }),

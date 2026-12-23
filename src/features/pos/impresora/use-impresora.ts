@@ -7,8 +7,10 @@
  * la suya).
  *
  * La conexion vive en memoria del modulo, compartida por el POS, el ticket y
- * Reportes. Al recargar se reabre sola si el navegador lo permite
- * (`reconectarImpresora`); si no, el primer "Imprimir" la vuelve a pedir.
+ * Reportes. Al recargar, o cuando la impresora se duerme y vuelve, se reabre
+ * SOLA (`reconectarImpresora`, sin selector). El selector del navegador solo
+ * se abre con un toque del usuario (`conGesto`): la impresion automatica al
+ * cobrar nunca lo abre.
  */
 
 import { useSyncExternalStore } from "react";
@@ -16,6 +18,7 @@ import {
   conexionesDisponibles,
   elegirImpresora,
   reconectarImpresora,
+  type AlPerderse,
   type Conexion,
   type TipoConexion,
 } from "./conexiones";
@@ -24,6 +27,8 @@ import type { AnchoPapel } from "./escpos";
 export interface ConfigImpresora {
   tipo: TipoConexion;
   nombre: string | null;
+  /** Id del dispositivo (Bluetooth). Ausente en configuraciones anteriores. */
+  id?: string | null;
   ancho: AnchoPapel;
   /** Imprimir sola al completar una venta. */
   auto: boolean;
@@ -40,9 +45,16 @@ export interface EstadoImpresora {
 }
 
 const CLAVE = "symvora_impresora_tickets";
+/** Espera antes de reintentar sola tras perder el enlace. */
+const ESPERA_REINTENTO_MS = 1500;
+/** Minimo entre reintentos al volver la pestana a primer plano. */
+const ESPERA_VUELTA_MS = 10_000;
 
 let conexion: Conexion | null = null;
-let intentoInicial = false;
+/** Identifica la conexion vigente: un aviso de una conexion ya cerrada se ignora. */
+let marcaConexion: object | null = null;
+let reconexionPendiente = false;
+let ultimoIntentoSolo = 0;
 const oyentes = new Set<() => void>();
 
 function leerConfig(): ConfigImpresora | null {
@@ -88,24 +100,71 @@ function inicializar() {
     mensaje: null,
     soportadas: conexionesDisponibles(),
   };
+  // Al volver a la pestana (o al despertar el equipo) se intenta reabrir sola.
+  if (typeof document !== "undefined") {
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible" || conexion || !actual.config) return;
+      if (Date.now() - ultimoIntentoSolo < ESPERA_VUELTA_MS) return;
+      void reconectarSola();
+    });
+  }
 }
 
-/** Reabre en segundo plano la impresora guardada, una vez por carga. */
-function intentarReconexionInicial() {
-  if (intentoInicial || !actual.config) return;
-  intentoInicial = true;
-  const { tipo, nombre, baudios } = actual.config;
+/** Aviso de que la impresora de ESTA conexion se desconecto por su cuenta. */
+function alPerder(marca: object): AlPerderse {
+  return () => {
+    if (marcaConexion !== marca) return;
+    conexion = null;
+    marcaConexion = null;
+    publicar({ estado: "desconectada", mensaje: null });
+    setTimeout(() => void reconectarSola(), ESPERA_REINTENTO_MS);
+  };
+}
+
+/**
+ * Reabre la impresora guardada SIN selector. `true` si quedo lista. Nunca
+ * abre el selector del navegador (eso necesita un toque).
+ */
+async function reconectarSola(): Promise<boolean> {
+  inicializar();
+  const config = actual.config;
+  if (!config) return false;
+  if (conexion) return true;
+  if (reconexionPendiente) return false;
+  reconexionPendiente = true;
+  ultimoIntentoSolo = Date.now();
   publicar({ estado: "conectando" });
-  void reconectarImpresora(tipo, nombre, baudios).then((c) => {
-    conexion = c;
-    publicar({ estado: c ? "lista" : "desconectada", mensaje: null });
-  });
+  try {
+    const marca = {};
+    const c = await reconectarImpresora(
+      config.tipo,
+      { nombre: config.nombre, id: config.id ?? null },
+      config.baudios,
+      alPerder(marca)
+    );
+    if (c) {
+      conexion = c;
+      marcaConexion = marca;
+      publicar({ estado: "lista", mensaje: null });
+      return true;
+    }
+    publicar({ estado: "desconectada", mensaje: null });
+    return false;
+  } finally {
+    reconexionPendiente = false;
+  }
+}
+
+/** Reabre la impresora guardada sin selector (lo usa el boton «Reconectar»). */
+export async function reconectarImpresoraGuardada(): Promise<boolean> {
+  return reconectarSola();
 }
 
 function suscribir(avisar: () => void) {
   inicializar();
   oyentes.add(avisar);
-  intentarReconexionInicial();
+  // Una vez por carga: reabre sola la impresora guardada.
+  if (!ultimoIntentoSolo && actual.config && !conexion) void reconectarSola();
   return () => oyentes.delete(avisar);
 }
 
@@ -125,12 +184,16 @@ export async function conectarImpresora(tipo: TipoConexion): Promise<void> {
   inicializar();
   publicar({ estado: "conectando", mensaje: null });
   try {
+    marcaConexion = null;
     await conexion?.cerrar().catch(() => {});
     const baudios = actual.config?.baudios ?? 9600;
-    conexion = await elegirImpresora(tipo, baudios);
+    const marca = {};
+    conexion = await elegirImpresora(tipo, baudios, alPerder(marca));
+    marcaConexion = marca;
     const config: ConfigImpresora = {
       tipo,
       nombre: conexion.nombre,
+      id: conexion.id ?? null,
       ancho: actual.config?.ancho ?? 58,
       auto: actual.config?.auto ?? true,
       baudios,
@@ -139,6 +202,7 @@ export async function conectarImpresora(tipo: TipoConexion): Promise<void> {
     publicar({ config, estado: "lista", mensaje: null });
   } catch (e) {
     conexion = null;
+    marcaConexion = null;
     // Cerrar el selector sin elegir no es un error que haya que mostrar.
     const cancelado = e instanceof Error && /cancel|chosen|No port selected|No device selected/i.test(e.message);
     publicar({
@@ -158,6 +222,7 @@ export function ajustarImpresora(cambios: Partial<Pick<ConfigImpresora, "ancho" 
 }
 
 export async function olvidarImpresora() {
+  marcaConexion = null;
   await conexion?.cerrar().catch(() => {});
   conexion = null;
   guardarConfig(null);
@@ -165,28 +230,40 @@ export async function olvidarImpresora() {
 }
 
 /**
- * Manda bytes a la impresora. Si no hay conexion, la reabre (sin preguntar si
- * se puede; si no, pidiendola, lo que requiere venir de un toque). Lanza si no
- * se pudo, para que quien llama ofrezca la ventana de impresion de respaldo.
+ * Manda bytes a la impresora. Si no hay conexion, la reabre sin selector. Solo
+ * con `conGesto` (un toque del usuario) puede abrir el selector del navegador.
+ * Lanza si no se pudo, para que quien llama ofrezca la ventana de impresion de
+ * respaldo.
  */
-export async function imprimirBytes(datos: Uint8Array): Promise<void> {
+export async function imprimirBytes(datos: Uint8Array, conGesto = false): Promise<void> {
   inicializar();
   const config = actual.config;
   if (!config) throw new Error("No hay impresora configurada");
 
   try {
-    if (!conexion) {
+    let activa = conexion;
+    if (!activa) {
       publicar({ estado: "conectando" });
-      conexion =
-        (await reconectarImpresora(config.tipo, config.nombre, config.baudios)) ??
-        (await elegirImpresora(config.tipo, config.baudios));
+      if (await reconectarSola()) {
+        activa = conexion;
+      } else if (conGesto) {
+        const marca = {};
+        activa = await elegirImpresora(config.tipo, config.baudios, alPerder(marca));
+        conexion = activa;
+        marcaConexion = marca;
+      }
     }
-    await conexion.escribir(datos);
+    if (!activa) {
+      throw new Error("La impresora no responde: reconéctala en Configuración");
+    }
+    await activa.escribir(datos);
     publicar({ estado: "lista", mensaje: null });
   } catch (e) {
     // Apagada, fuera de alcance, desconectada: la proxima vez se reabre.
-    await conexion?.cerrar().catch(() => {});
+    const previa = conexion;
     conexion = null;
+    marcaConexion = null;
+    await previa?.cerrar().catch(() => {});
     publicar({
       estado: "error",
       mensaje: e instanceof Error ? e.message : "No se pudo imprimir",

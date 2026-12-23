@@ -6,6 +6,7 @@ import { inicioPara } from "@/lib/inicio";
 import type { UserRole } from "@/lib/types/database";
 import { isMarketingPath, stripLocale } from "@/lib/rutas-marketing";
 import { urlDeLogin } from "@/lib/ruta-de-regreso";
+import { esSesionPerdida, reportarSesionPerdida } from "@/lib/supabase/sesion-perdida";
 
 const APP_HOST = "https://app.symvora.com.mx";
 const MARKETING_HOST = "https://www.symvora.com.mx";
@@ -152,6 +153,7 @@ export async function updateSession(request: NextRequest) {
 
   const {
     data: { user },
+    error: userError,
   } = await supabase.auth.getUser();
 
   const isAuthRoute =
@@ -203,6 +205,10 @@ export async function updateSession(request: NextRequest) {
   // ella al entrar (p. ej. el enlace del correo a /billing). Directo a /auth y
   // no a /login: esa ruta solo redirige y antes se perdian los parametros.
   if (!user && !isAuthRoute && !isPublicRoute) {
+    // La sesión existía y se perdió (no es un visitante sin sesión): se reporta.
+    if (userError && esSesionPerdida(userError)) {
+      reportarSesionPerdida("middleware", request.nextUrl.pathname, userError);
+    }
     return NextResponse.redirect(
       new URL(urlDeLogin(request.nextUrl.pathname, request.nextUrl.search), request.url)
     );

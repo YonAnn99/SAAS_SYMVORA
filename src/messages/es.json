@@ -2412,6 +2412,8 @@
       "desc": "Con la impresora conectada, el ticket sale directo al cobrar, sin la ventana de impresión. Se guarda en <b>este equipo</b>: para la caja de un cajero, inicia sesión una vez en ese equipo y conéctala aquí.",
       "fallbackName": "Impresora",
       "connectAnother": "Conectar otra o reconectar",
+      "reconnect": "Reconectar",
+      "reconnectFailed": "No se pudo reconectar sola. Usa «Conectar» de abajo y elígela de nuevo.",
       "connectVia": "Conectar por",
       "unsupported": "Este navegador no permite conectar impresoras directamente (pasa en iPhone y iPad, y en Firefox). El ticket se imprimirá con la ventana de impresión normal. En Android o PC usa Chrome o Edge.",
       "paperWidth": "Ancho del papel",
