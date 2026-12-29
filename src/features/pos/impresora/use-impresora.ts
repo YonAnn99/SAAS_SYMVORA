@@ -14,6 +14,7 @@
  */
 
 import { useSyncExternalStore } from "react";
+import * as Sentry from "@sentry/nextjs";
 import {
   conexionesDisponibles,
   elegirImpresora,
@@ -259,6 +260,17 @@ export async function imprimirBytes(datos: Uint8Array, conGesto = false): Promis
     await activa.escribir(datos);
     publicar({ estado: "lista", mensaje: null });
   } catch (e) {
+    // Sin esto los fallos de impresion no llegan a ningun lado: se reporta
+    // el tipo, el paso y el error (sin datos del negocio ni del cliente).
+    Sentry.captureMessage("Impresora fallo", {
+      level: "warning",
+      tags: {
+        tipo: config.tipo,
+        paso: conexion ? "escribir" : "reconectar",
+        con_gesto: String(conGesto),
+        error: e instanceof Error ? e.name : "desconocido",
+      },
+    });
     // Apagada, fuera de alcance, desconectada: la proxima vez se reabre.
     const previa = conexion;
     conexion = null;

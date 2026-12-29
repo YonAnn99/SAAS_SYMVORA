@@ -139,8 +139,16 @@ async function descubrirCanal(servidor: BtServidor): Promise<BtCaracteristica | 
   return null;
 }
 
+/**
+ * El ultimo dispositivo Bluetooth que el usuario eligio en ESTA pagina. Sirve
+ * para reconectar tras una caida aunque `getDevices()` no exista (en Chrome de
+ * Android no viene activo por defecto). Se pierde al recargar la pagina.
+ */
+let dispositivoBtVigente: BtDispositivo | null = null;
+
 async function abrirBluetooth(dispositivo: BtDispositivo, alPerderse?: AlPerderse): Promise<Conexion> {
   if (!dispositivo.gatt) throw new Error("El dispositivo no admite Bluetooth LE");
+  dispositivoBtVigente = dispositivo;
   let servidor = await dispositivo.gatt.connect();
   let canal = await descubrirCanal(servidor);
   if (!canal) {
@@ -292,8 +300,12 @@ export async function reconectarImpresora(
   const n = nav();
   const { nombre, id } = guardada;
   try {
-    if (tipo === "bluetooth" && n.bluetooth?.getDevices) {
-      const dispositivos = await n.bluetooth.getDevices();
+    if (tipo === "bluetooth" && (n.bluetooth?.getDevices || dispositivoBtVigente)) {
+      const dispositivos = n.bluetooth?.getDevices ? await n.bluetooth.getDevices() : [];
+      // La impresora de esta pagina (si la hay) cuenta aunque getDevices no la liste.
+      if (dispositivoBtVigente && !dispositivos.some((x) => x.id === dispositivoBtVigente!.id)) {
+        dispositivos.push(dispositivoBtVigente);
+      }
       // Por id (exacto). Sin id (configuraciones viejas) por nombre, y solo si
       // hay un unico dispositivo: con dos impresoras iguales no adivinamos.
       const porNombre = dispositivos.filter((x) => x.name === nombre);

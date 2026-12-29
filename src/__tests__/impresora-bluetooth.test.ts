@@ -1,6 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { elegirImpresora, reconectarImpresora } from "@/features/pos/impresora/conexiones";
 
+// Sentry real tarda mas que el limite de la prueba al cargarse: se simula.
+vi.mock("@sentry/nextjs", () => ({ captureMessage: vi.fn() }));
+
 /** Impresora Bluetooth simulada: se puede desconectar a voluntad. */
 function fabricarImpresora(id: string, name: string) {
   const listeners = new Set<() => void>();
@@ -114,6 +117,18 @@ describe("Bluetooth de la impresora", () => {
     expect(otra.dispositivo.gatt.connect).not.toHaveBeenCalled();
   });
 
+  it("sin getDevices (Chrome Android) reconecta la impresora de esta pagina tras una caida", async () => {
+    const impresora = fabricarImpresora("C", "Termica");
+    // Chrome Android sin getDevices: solo queda el dispositivo en memoria.
+    instalarBluetooth({ requestDevice: vi.fn(async () => impresora.dispositivo) });
+    await elegirImpresora("bluetooth", 9600);
+
+    impresora.simularCaida();
+    const conexion = await reconectarImpresora("bluetooth", { nombre: "Termica", id: "C" });
+    expect(conexion?.id).toBe("C");
+    expect(impresora.dispositivo.gatt.connect).toHaveBeenCalledTimes(2);
+  });
+
   it("sin id y con dos impresoras del mismo nombre no adivina", async () => {
     const a = fabricarImpresora("A", "Termica");
     const b = fabricarImpresora("B", "Termica");
@@ -140,8 +155,10 @@ describe("imprimir sin toque", () => {
     const requestDevice = vi.fn();
     instalarBluetooth({ getDevices: vi.fn(async () => []), requestDevice });
 
+    // Modulos limpios: el dispositivo de las pruebas anteriores no debe quedar en memoria.
+    vi.resetModules();
     const { imprimirBytes } = await import("@/features/pos/impresora/use-impresora");
     await expect(imprimirBytes(new Uint8Array([1]), false)).rejects.toThrow();
     expect(requestDevice).not.toHaveBeenCalled();
-  });
+  }, 30_000);
 });
