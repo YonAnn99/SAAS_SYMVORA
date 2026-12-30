@@ -6,6 +6,11 @@ import { obtenerPedidoPublico } from "@/features/catalogo/catalogo-publico.serve
 import { ActualizarSeguimiento } from "@/features/catalogo/components/actualizar-seguimiento";
 import { GuardarPedido } from "@/features/catalogo/components/guardar-pedido";
 import { formatearPrecio } from "@/features/catalogo/pedido";
+import {
+  descuentoPropioRenglon,
+  descuentoTicketPublico,
+  etiquetaDescuentoTicket,
+} from "@/features/catalogo/desglose-pedido";
 import { costoEnvioDeBase, textoEnvio, totalConEnvio } from "@/features/catalogo/envio";
 import { monedaDe } from "@/lib/money";
 import { formatearCantidad } from "@/lib/unidades";
@@ -171,10 +176,23 @@ export default async function SeguimientoPedidoPage({ params }: Props) {
                   {formatearCantidad(Number(it.cantidad), it.unidad ?? "PIEZA")} {it.nombre}
                   {it.variante ? ` (${it.variante})` : ""}
                 </span>
-                {it.precio != null && <span className="shrink-0">{formatearPrecio(it.precio * Number(it.cantidad), moneda)}</span>}
+                {it.precio != null && (
+                  <span className="shrink-0 text-right">
+                    {formatearPrecio(it.precio * Number(it.cantidad), moneda)}
+                    {descuentoPropioRenglon(it) > 0 && (
+                      <span className="block text-xs text-slate-500">−{formatearPrecio(descuentoPropioRenglon(it), moneda)}</span>
+                    )}
+                  </span>
+                )}
               </li>
             ))}
           </ul>
+          {descuentoTicketPublico(pedido) > 0 && (
+            <p className="mt-2 flex justify-between text-sm text-slate-600">
+              <span>{etiquetaDescuentoTicket(pedido)}</span>
+              <span>−{formatearPrecio(descuentoTicketPublico(pedido), moneda)}</span>
+            </p>
+          )}
           {pedido.total != null && (
             <p className="mt-3 flex justify-between border-t border-slate-100 pt-3 text-base font-semibold">
               <span>Total estimado</span>

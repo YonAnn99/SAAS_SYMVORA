@@ -153,5 +153,9 @@ export interface PedidoPublico {
   /** NULL si el negocio no muestra precios. */
   total: number | null;
   eventos: { etiqueta: string; color: string | null; tipo: string; en: string }[];
-  items: { nombre: string; variante: string | null; unidad: string | null; cantidad: number; precio: number | null; imagen: string | null }[];
+  /** Descuento de TODA la compra (suma de lo que vino del ticket) y cómo se capturó (migración 202612291600). */
+  descuento_ticket?: number | null;
+  descuento_ticket_tipo?: string | null;
+  descuento_ticket_valor?: number | null;
+  items: { nombre: string; variante: string | null; unidad: string | null; cantidad: number; precio: number | null; descuento?: number | null; imagen: string | null }[];
 }

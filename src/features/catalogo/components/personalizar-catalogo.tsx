@@ -19,7 +19,6 @@ import { mensajeErrorCatalogo, subirPortadaCatalogo } from "../catalogo-service"
 import { limpiarSlugTecleado, slugValido, SLUG_MIN } from "../slug";
 import { costoEnvioDeBase, leerCostoEnvio } from "../envio";
 import type { CatalogoConfig } from "../types";
-import { useModulos } from "@/hooks/use-modulos";
 import {
   CLAVE_METODO_PANEL,
   ADELANTO_PORCENTAJE_DEFAULT,
@@ -74,13 +73,8 @@ export function PersonalizarCatalogo({
   const [mostrarPrecios, setMostrarPrecios] = useState(borrador.mostrar_precios);
   const [mostrarAgotados, setMostrarAgotados] = useState(borrador.mostrar_agotados);
   const [recibirPedidos, setRecibirPedidos] = useState(borrador.recibir_pedidos);
-  const { pagosDiferidos } = useModulos();
-  const hayPlazos = pagosDiferidos.length > 0;
   const [metodosPago, setMetodosPago] = useState<MetodoPagoCatalogo[]>(metodosValidos(borrador.metodos_pago));
   const [instruccionesTransferencia, setInstruccionesTransferencia] = useState(borrador.instrucciones_transferencia ?? "");
-  const [adelantoPct, setAdelantoPct] = useState(String(borrador.adelanto_porcentaje ?? ADELANTO_PORCENTAJE_DEFAULT));
-  const adelantoListo = Number(adelantoPct);
-  const errorAdelanto = adelantoPct.trim() === "" || !Number.isInteger(adelantoListo) || adelantoListo < 0 || adelantoListo > 100;
   const [plazoRetiro, setPlazoRetiro] = useState(borrador.plazo_retiro_dias ? String(borrador.plazo_retiro_dias) : "");
   const [costoEnvio, setCostoEnvio] = useState(() => {
     const c = costoEnvioDeBase(borrador.costo_envio);
@@ -115,7 +109,6 @@ export function PersonalizarCatalogo({
     (guardado.plazo_retiro_dias ?? null) !== plazoListo ||
     metodosValidos(guardado.metodos_pago).join(",") !== metodosPago.join(",") ||
     (guardado.instrucciones_transferencia ?? "") !== instruccionesTransferencia.trim() ||
-    (guardado.adelanto_porcentaje ?? ADELANTO_PORCENTAJE_DEFAULT) !== adelantoListo ||
     (guardado.mensaje ?? "") !== mensaje.trim() ||
     (guardado.color ?? null) !== colorListo ||
     (guardado.portada_url ?? null) !== portada;
@@ -140,17 +133,12 @@ export function PersonalizarCatalogo({
     if (errorColor) return toast.error(errorColor);
     if (errorEnvio) return toast.error(errorEnvio);
     if (errorPlazo) return toast.error(errorPlazo);
-    const pagos = validarPagosCatalogo(metodosPago, instruccionesTransferencia, hayPlazos);
+    const pagos = validarPagosCatalogo(metodosPago, instruccionesTransferencia);
     if (!pagos.ok) {
       const texto =
-        pagos.codigo === "transferencia-sin-instrucciones"
-          ? t("errTransferInfo")
-          : pagos.codigo === "diferido-sin-datos"
-            ? t("errDeferredInfo")
-            : t("errDeferredNone");
+        t("errTransferInfo");
       return toast.error(texto);
     }
-    if (errorAdelanto) return toast.error(t("errAdelanto"));
     const activo = guardado?.activo ?? false;
     if (activo && !whatsapp) return toast.error(t("whatsappNeeded"));
     setGuardando(true);
@@ -167,7 +155,7 @@ export function PersonalizarCatalogo({
         plazo_retiro_dias: plazoListo,
         metodos_pago: metodosPago.length > 0 ? metodosPago : null,
         instrucciones_transferencia: instruccionesTransferencia.trim() || null,
-        adelanto_porcentaje: adelantoListo,
+        adelanto_porcentaje: guardado?.adelanto_porcentaje ?? ADELANTO_PORCENTAJE_DEFAULT,
         mensaje: mensaje.trim() ? mensaje.trim().slice(0, MENSAJE_MAX) : null,
         color: colorListo,
         portada_url: portada,
@@ -429,16 +417,13 @@ export function PersonalizarCatalogo({
         <CardContent className="space-y-4">
           <p className="text-[11px] text-muted-foreground">{t("payHint")}</p>
           {METODOS_PAGO_CATALOGO.map((metodo) => {
-            const deshabilitado = metodo === "DIFERIDO" && !hayPlazos;
             return (
               <div key={metodo} className="flex items-center justify-between gap-4">
                 <div className="space-y-0.5">
                   <Label className="text-xs">{t(CLAVE_METODO_PANEL[metodo])}</Label>
-                  {deshabilitado && <p className="text-[11px] text-muted-foreground">{t("payDeferredNone")}</p>}
                 </div>
                 <Switch
                   checked={metodosPago.includes(metodo)}
-                  disabled={deshabilitado}
                   aria-label={t(CLAVE_METODO_PANEL[metodo])}
                   onCheckedChange={(on) =>
                     setMetodosPago((actual) =>
@@ -449,25 +434,7 @@ export function PersonalizarCatalogo({
               </div>
             );
           })}
-          {metodosPago.includes("DIFERIDO") && (
-            <div className="space-y-1.5">
-              <Label htmlFor="catalogo-adelanto" className="text-xs">
-                {t("adelantoLabel")}
-              </Label>
-              <Input
-                id="catalogo-adelanto"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={100}
-                value={adelantoPct}
-                onChange={(e) => setAdelantoPct(e.target.value)}
-                className="max-w-32"
-              />
-              <p className="text-[11px] text-muted-foreground">{errorAdelanto ? t("errAdelanto") : t("adelantoHint")}</p>
-            </div>
-          )}
-          {(metodosPago.includes("TRANSFERENCIA") || metodosPago.includes("DIFERIDO")) && (
+          {metodosPago.includes("TRANSFERENCIA") && (
             <div className="space-y-1.5">
               <Label htmlFor="catalogo-transferencia" className="text-xs">
                 {t("transferInfo")}

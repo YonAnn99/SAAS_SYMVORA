@@ -1470,7 +1470,13 @@
       "printingOn": "Printing on {nombre}…",
       "printedOn": "Printed on {nombre}",
       "printsDirect": "Prints straight to {nombre}",
-      "thePrinter": "the printer"
+      "thePrinter": "the printer",
+      "whatsapp": "WhatsApp",
+      "whatsappDone": "Receipt downloaded. Attach it in the WhatsApp chat.",
+      "whatsappError": "Couldn't create the receipt image",
+      "whatsappAskPhone": "Which number should get the receipt?",
+      "whatsappPhoneInvalid": "Enter a valid mobile number",
+      "whatsappSend": "Download and open WhatsApp"
     },
     "openRegisterDialog": {
       "description": "Enter the opening cash to open the register",
@@ -1536,8 +1542,6 @@
         "loadError": "Could not load the order to charge it.",
         "loyalty": "This order uses a loyalty card: remove it or charge it from Orders.",
         "noTerminal": "An order is charged in cash, manual card, transfer or credit (not with the terminal).",
-        "plazoLabel": "Deferred payment term (optional)",
-        "plazoNone": "No term",
         "clientNotFound": "The order's customer ({nombre} · {telefono}) is not registered.",
         "createClient": "Create customer"
       }
@@ -2254,7 +2258,7 @@
   },
   "settings": {
     "title": "Settings",
-    "mercadoPagoPoint": "Terminal/Terms",
+    "mercadoPagoPoint": "Terminal",
     "general": "General",
     "appearance": "Appearance",
     "modules": "Modules",
@@ -3073,12 +3077,8 @@
       "notifySend": "Send on WhatsApp",
       "notifySkip": "Skip",
       "payDeferred": "Deferred payments",
-      "deferredTerm": "Term",
-      "deferredPick": "Choose a term",
-      "dueOn": "due {fecha}",
       "splitOn": "Split the payment",
       "splitOff": "Single method",
-      "deferredNeedsPhone": "A deferred payment needs the customer's phone number on the order.",
       "deferredPaid": "Deferred payment: {nombre} · due {fecha}",
       "loyaltySingleMethod": "This order uses a loyalty card: charge it with a single payment method.",
       "clientPrefers": "Customer prefers: {metodo}{plazo}",
@@ -3088,23 +3088,6 @@
       "methodCredit": "Credit",
       "discountTicket": "Ticket discount",
       "discountTicketPct": "Ticket discount ({valor} %)"
-    },
-    "deferred": {
-      "title": "Deferred payments",
-      "hint": "Terms you can offer when charging an order. The customer pays later; the balance stays in their account.",
-      "empty": "No terms yet. Add one to offer deferred payments.",
-      "name": "Name",
-      "namePlaceholder": "E.g. 15 days",
-      "days": "Days",
-      "add": "Add term",
-      "remove": "Remove term",
-      "save": "Save terms",
-      "err": {
-        "nombre-vacio": "Row {fila} needs a name.",
-        "nombre-largo": "The name in row {fila} is longer than {largo} characters.",
-        "dias-invalidos": "Row {fila}: days must be a whole number from {min} to {dmax}.",
-        "demasiados": "Maximum {max} terms."
-      }
     }
   },
   "planes": {
@@ -4207,20 +4190,13 @@
       "pickupDaysHint": "Shown to pickup customers: “Pickup deadline”. Empty = not shown.",
       "pickupDaysInvalid": "The deadline goes from 1 to 30 days.",
       "payTitle": "How can your customers pay?",
-      "payHint": "If you pick methods, the customer chooses one when ordering. Delivery orders only offer bank transfer or installments (with a down payment by transfer). Nothing is charged online.",
+      "payHint": "If you pick methods, the customer chooses one when ordering. Delivery orders only offer bank transfer. Nothing is charged online.",
       "payCash": "Cash",
       "payTransfer": "Bank transfer",
       "payCard": "Card on delivery",
-      "payDeferred": "Pay in installments",
-      "payDeferredNone": "Set up terms in Settings → Terminal/Terms to offer this option.",
       "transferInfo": "Bank transfer details",
       "transferInfoHint": "Bank, account holder and CLABE. Only someone with the order link will see them.",
-      "errTransferInfo": "Write the bank transfer details or remove that option.",
-      "errDeferredNone": "Set up at least one term or remove “Pay in installments”.",
-      "adelantoLabel": "Down payment for delivery with installments (%)",
-      "adelantoHint": "The customer pays it by transfer before delivery. Default 30%.",
-      "errAdelanto": "The down payment must be a whole number from 0 to 100.",
-      "errDeferredInfo": "Installments for delivery need bank transfer details for the down payment."
+      "errTransferInfo": "Write the bank transfer details or remove that option."
     },
     "products": {
       "filters": {

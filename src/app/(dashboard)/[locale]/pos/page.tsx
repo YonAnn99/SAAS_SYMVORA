@@ -183,7 +183,7 @@ export default function POSPage() {
       : null;
   const { activas, hayVarias, seleccionada, setSeleccionada } = useSucursal();
   const { can } = usePermissions();
-  const { modulos, terminalExterna, pagosDiferidos } = useModulos();
+  const { modulos, terminalExterna } = useModulos();
   const esDemo = useIsDemo();
   // A donde se sale del POS si no se abre caja. Cada destino solo si la persona
   // puede verlo: si no, el middleware la devolveria al mismo aviso y cancelar no
@@ -495,7 +495,6 @@ export default function POSPage() {
   );
   const [guardandoEdicion, setGuardandoEdicion] = useState(false);
 
-  const [plazoCobro, setPlazoCobro] = useState<string | null>(null);
   // Cliente del pedido que no está registrado: se ofrece crearlo con sus datos (el cajero decide).
   const [clienteSinRegistrar, setClienteSinRegistrar] = useState<{ nombre: string; telefono: string } | null>(null);
   const [nuevoClienteVersion, setNuevoClienteVersion] = useState(0);
@@ -514,21 +513,10 @@ export default function POSPage() {
           : null
       );
       // Lo que eligió el cliente en el catálogo: el cajero puede cambiarlo.
-      const inicial = cobroInicialDelPedido(pedido, {
-        permiteCredito: modulos.permite_credito_fiado,
-        plazos: pagosDiferidos,
-      });
-      if (inicial.dividido) {
-        setDividido(true);
-        setLineasPago(
-          inicial.dividido.map((l) => ({ id: idLinea(l.metodo, null), metodo: l.metodo, tarjetaTipo: null, monto: l.monto }))
-        );
-      } else if (inicial.metodo) {
-        setSelectedPayment(inicial.metodo);
-      }
-      setPlazoCobro(inicial.plazoId);
+      const inicial = cobroInicialDelPedido(pedido);
+      if (inicial.metodo) setSelectedPayment(inicial.metodo);
     },
-    [cargarEdicion, reiniciarPago, customers, modulos.permite_credito_fiado, pagosDiferidos]
+    [cargarEdicion, reiniciarPago, customers]
   );
   const { cobro: cobroPedido, terminar: terminarCobro } = useCobroPedido(
     usuarioContexto || null,
@@ -537,18 +525,12 @@ export default function POSPage() {
   );
   const salirDeCobroPedido = () => {
     terminarCobro();
-    setPlazoCobro(null);
     setClienteSinRegistrar(null);
     clearCart();
     setSelectedCustomer("none");
     setSelectedPayment("");
     setMontoRecibido("");
   };
-  // El plazo solo se pide cuando el cobro incluye crédito/fiado y el negocio configuró plazos.
-  const mostrarPlazo =
-    Boolean(cobroPedido) &&
-    pagosDiferidos.length > 0 &&
-    (dividido ? lineasPago.some((l) => l.metodo === "CREDITO") : selectedPayment === "CREDITO");
   const salirDeEdicion = useCallback(() => {
     terminarEdicion();
     clearCart();
@@ -1295,7 +1277,6 @@ export default function POSPage() {
           ? await cobrarPedidoPos({
               ...cobro,
               pedidoId: cobroPedido.pedidoId,
-              plazoId: mostrarPlazo ? plazoCobro : null,
               idempotencyKey: crypto.randomUUID(),
             })
           : await completeSale({
@@ -1312,7 +1293,6 @@ export default function POSPage() {
 
       if (cobroPedido) {
         terminarCobro();
-        setPlazoCobro(null);
         setClienteSinRegistrar(null);
         toast.success(tCobro("done", { folio: cobroPedido.folio }));
       }
@@ -1833,10 +1813,6 @@ export default function POSPage() {
         onMontoRecibidoChange={setMontoRecibido}
         cambio={cambio}
         pagosDivididos={pagosDivididosProps}
-        plazos={pagosDiferidos}
-        mostrarPlazo={mostrarPlazo}
-        plazoId={plazoCobro}
-        onPlazo={setPlazoCobro}
         processingSale={processingSale}
         motivoBloqueo={motivoBloqueo}
         onCobrar={handleCompleteSale}

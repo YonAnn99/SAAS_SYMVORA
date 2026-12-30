@@ -24,8 +24,6 @@ import {
   type PagoServidor,
   type TipoTarjeta,
 } from "@/features/pos/pagos-divididos";
-import { useModulos } from "@/hooks/use-modulos";
-import { fechaVencimiento } from "../pagos-diferidos";
 import { guardarEdicion } from "../edicion-pos";
 import { guardarCobro } from "../cobro-pos";
 import {
@@ -50,7 +48,7 @@ import {
 import type { EstadoPropio, Pedido } from "../types";
 import { AdministrarEstados } from "./administrar-estados";
 
-type Metodo = "EFECTIVO" | "TARJETA" | "TRANSFERENCIA" | "DIFERIDO";
+type Metodo = "EFECTIVO" | "TARJETA" | "TRANSFERENCIA";
 type Vista = "detalle" | "pago" | "cancelar" | "admin";
 
 /**
@@ -90,43 +88,29 @@ export function DetallePedido({
   const [metodo, setMetodo] = useState<Metodo>("EFECTIVO");
   // Débito o crédito: obligatorio con «Tarjeta» (igual que en el POS).
   const [tarjetaTipo, setTarjetaTipo] = useState<TipoTarjeta | null>(null);
-  // Pago dividido (varias formas) y pago diferido (plazo que configuró el negocio).
-  const { pagosDiferidos } = useModulos();
+  // Pago dividido (varias formas).
   const [dividido, setDividido] = useState(false);
   const [lineas, setLineas] = useState<PagoLinea[]>([]);
-  const [plazoId, setPlazoId] = useState<string | null>(null);
   const [diferencia, setDiferencia] = useState<{ pedido: number; venta: number } | null>(null);
   const [motivo, setMotivo] = useState("");
   const [mensajeCliente, setMensajeCliente] = useState(pedido.mensaje_cliente ?? "");
   const [notaInterna, setNotaInterna] = useState(pedido.nota_interna ?? "");
   const puedeVender = can("sales.create");
-  // Armada: un pedido con tarjeta de lealtad se cobra con un solo método (migración 169); el pago dividido y el diferido no aplican.
+  // Armada: un pedido con tarjeta de lealtad se cobra con un solo método (migración 169); el pago dividido no aplica.
   const conLealtad = Boolean(pedido.tarjeta_lealtad_id);
-  const hoyYmd = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Mexico_City", year: "numeric", month: "2-digit", day: "2-digit",
-  }).format(new Date());
-  const fmtFecha = (ymd: string) =>
-    new Date(`${ymd}T12:00:00`).toLocaleDateString(localeIntl(locale), { dateStyle: "medium" });
   const resumen = resumenPagos(pedido.total, lineas, { hayCliente: Boolean(pedido.cliente_telefono) });
-  const usaDiferido = dividido ? lineas.some((l) => l.metodo === "CREDITO") : metodo === "DIFERIDO";
-  // Al abrir el cobro se preselecciona lo que pidió el cliente (182), si el negocio aún lo ofrece.
+  // Al abrir el cobro se preselecciona lo que pidió el cliente (182), .
   const abrirCobro = (ped: Pedido) => {
-    setPlazoId(null);
     const pref = ped.pago_preferido;
-    const plazoVigente = ped.pago_plazo_id && pagosDiferidos.some((p) => p.id === ped.pago_plazo_id) ? ped.pago_plazo_id : null;
-    if (pref === "DIFERIDO" && plazoVigente && !ped.tarjeta_lealtad_id) {
-      setMetodo("DIFERIDO");
-      setPlazoId(plazoVigente);
-    } else if (pref === "EFECTIVO" || pref === "TRANSFERENCIA" || pref === "TARJETA") {
+    if (pref === "EFECTIVO" || pref === "TRANSFERENCIA" || pref === "TARJETA") {
       setMetodo(pref);
     }
     setVista("pago");
   };
-  // Bloquea «Marcar pagado» hasta que el cobro cuadre y, si hay diferido, tenga plazo y teléfono.
+  // Bloquea «Marcar pagado» hasta que el cobro cuadre.
   const bloqueoPago =
     (metodo === "TARJETA" && tarjetaTipo === null) ||
-    (dividido && (resumen.error !== null || !resumen.cubierto)) ||
-    (usaDiferido && (!plazoId || !pedido.cliente_telefono));
+    (dividido && (resumen.error !== null || !resumen.cubierto));
   const disponibles = useMemo(() => estadosDisponibles(pedido, estados), [pedido, estados]);
   const urlSeguimiento = slug && pedido.codigo_seguimiento
     ? `${urlCatalogo(slug, locale)}/pedido/${pedido.codigo_seguimiento}`
@@ -183,11 +167,9 @@ export function DetallePedido({
   const pagar = async (aceptaDiferencia: boolean) => {
     setTrabajando(true);
     try {
-      if (dividido || metodo === "DIFERIDO") {
-        const pagos: PagoServidor[] = dividido
-          ? pagosParaServidor(pedido.total, lineas)
-          : [{ metodo_pago: "CREDITO", monto: pedido.total }];
-        await registrarPagoPedidoDividido(pedido.id, pagos, aceptaDiferencia, usaDiferido ? plazoId : null);
+      if (dividido) {
+        const pagos: PagoServidor[] = pagosParaServidor(pedido.total, lineas);
+        await registrarPagoPedidoDividido(pedido.id, pagos, aceptaDiferencia, null);
       } else {
         await registrarPagoPedido(pedido.id, metodo, aceptaDiferencia, metodo === "TARJETA" ? tarjetaTipo : null);
       }
@@ -411,33 +393,13 @@ export function DetallePedido({
               )}
               {!dividido && (
                 <>
-                  {(["EFECTIVO", "TARJETA", "TRANSFERENCIA", ...(pagosDiferidos.length > 0 && !conLealtad ? ["DIFERIDO" as const] : [])] as Metodo[]).map((m) => (
+                  {(["EFECTIVO", "TARJETA", "TRANSFERENCIA"] as Metodo[]).map((m) => (
                     <label key={m} className="flex cursor-pointer items-center gap-2">
                       <input type="radio" name="metodo" checked={metodo === m} onChange={() => setMetodo(m)} />
-                      {m === "DIFERIDO" ? t("v2.payDeferred") : t(`confirm.methods.${m}`)}
+                      {t(`confirm.methods.${m}`)}
                     </label>
                   ))}
                   {metodo === "TARJETA" && <SelectorTipoTarjeta tipo={tarjetaTipo} onTipo={setTarjetaTipo} />}
-                  {metodo === "DIFERIDO" && (
-                    <div className="space-y-1">
-                      <label className="block text-xs font-medium">
-                        {t("v2.deferredTerm")}
-                        <select
-                          className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                          value={plazoId ?? ""}
-                          onChange={(e) => setPlazoId(e.target.value || null)}
-                        >
-                          <option value="">{t("v2.deferredPick")}</option>
-                          {pagosDiferidos.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {`${p.nombre} · ${t("v2.dueOn", { fecha: fmtFecha(fechaVencimiento(hoyYmd, p.dias)) })}`}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-                      {!pedido.cliente_telefono && <p className="text-xs text-amber-700 dark:text-amber-400">{t("v2.deferredNeedsPhone")}</p>}
-                    </div>
-                  )}
                 </>
               )}
               {dividido && (
@@ -446,26 +408,9 @@ export function DetallePedido({
                     lineas={lineas}
                     onLineas={setLineas}
                     resumen={resumen}
-                    permiteCredito={pagosDiferidos.length > 0}
+                    permiteCredito={false}
                     total={pedido.total}
                   />
-                  {lineas.some((l) => l.metodo === "CREDITO") && (
-                    <label className="block text-xs font-medium">
-                      {t("v2.deferredTerm")}
-                      <select
-                        className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
-                        value={plazoId ?? ""}
-                        onChange={(e) => setPlazoId(e.target.value || null)}
-                      >
-                        <option value="">{t("v2.deferredPick")}</option>
-                        {pagosDiferidos.map((p) => (
-                          <option key={p.id} value={p.id}>
-                            {`${p.nombre} · ${t("v2.dueOn", { fecha: fmtFecha(fechaVencimiento(hoyYmd, p.dias)) })}`}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  )}
                 </>
               )}
               {!conLealtad && (
@@ -474,7 +419,7 @@ export function DetallePedido({
                   variant="outline"
                   size="sm"
                   disabled={trabajando}
-                  onClick={() => { setDividido((v) => !v); setLineas([]); setPlazoId(null); }}
+                  onClick={() => { setDividido((v) => !v); setLineas([]); }}
                 >
                   {dividido ? t("v2.splitOff") : t("v2.splitOn")}
                 </Button>

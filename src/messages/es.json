@@ -1470,7 +1470,13 @@
       "printingOn": "Imprimiendo en {nombre}…",
       "printedOn": "Impreso en {nombre}",
       "printsDirect": "Se imprime directo en {nombre}",
-      "thePrinter": "la impresora"
+      "thePrinter": "la impresora",
+      "whatsapp": "WhatsApp",
+      "whatsappDone": "Ticket descargado. Adjúntalo en el chat de WhatsApp.",
+      "whatsappError": "No se pudo generar la imagen del ticket",
+      "whatsappAskPhone": "¿A qué número le mandas el ticket?",
+      "whatsappPhoneInvalid": "Escribe un celular válido",
+      "whatsappSend": "Descargar y abrir WhatsApp"
     },
     "openRegisterDialog": {
       "description": "Ingresa el fondo inicial para abrir la caja",
@@ -1536,8 +1542,6 @@
         "loadError": "No se pudo cargar el pedido para cobrarlo.",
         "loyalty": "Este pedido usa tarjeta de lealtad: quítala o cóbralo desde Pedidos.",
         "noTerminal": "Un pedido se cobra con efectivo, tarjeta manual, transferencia o fiado (no con la terminal).",
-        "plazoLabel": "Plazo del pago diferido (opcional)",
-        "plazoNone": "Sin plazo",
         "clientNotFound": "El cliente del pedido ({nombre} · {telefono}) no está registrado.",
         "createClient": "Crear cliente"
       }
@@ -2254,7 +2258,7 @@
   },
   "settings": {
     "title": "Configuración",
-    "mercadoPagoPoint": "Terminal/Plazos",
+    "mercadoPagoPoint": "Terminal",
     "general": "General",
     "appearance": "Apariencia",
     "modules": "Módulos",
@@ -3073,12 +3077,8 @@
       "notifySend": "Enviar por WhatsApp",
       "notifySkip": "Omitir",
       "payDeferred": "Pagos diferidos",
-      "deferredTerm": "Plazo",
-      "deferredPick": "Elige un plazo",
-      "dueOn": "vence {fecha}",
       "splitOn": "Dividir el pago",
       "splitOff": "Un solo método",
-      "deferredNeedsPhone": "Para un pago diferido el pedido necesita el teléfono del cliente.",
       "deferredPaid": "Pago diferido: {nombre} · vence {fecha}",
       "loyaltySingleMethod": "Este pedido usa tarjeta de lealtad: cóbralo con un solo método.",
       "clientPrefers": "Preferencia del cliente: {metodo}{plazo}",
@@ -3088,23 +3088,6 @@
       "methodCredit": "Crédito / Fiado",
       "discountTicket": "Descuento del ticket",
       "discountTicketPct": "Descuento del ticket ({valor} %)"
-    },
-    "deferred": {
-      "title": "Pagos diferidos",
-      "hint": "Plazos que puedes ofrecer al cobrar un pedido. El cliente paga después; el saldo queda en su estado de cuenta.",
-      "empty": "Aún no hay plazos. Agrega uno para ofrecer pagos diferidos.",
-      "name": "Nombre",
-      "namePlaceholder": "Ej. A 15 días",
-      "days": "Días",
-      "add": "Agregar plazo",
-      "remove": "Quitar plazo",
-      "save": "Guardar plazos",
-      "err": {
-        "nombre-vacio": "La fila {fila} necesita un nombre.",
-        "nombre-largo": "El nombre de la fila {fila} pasa de {largo} caracteres.",
-        "dias-invalidos": "La fila {fila}: los días deben ser un número entero entre {min} y {dmax}.",
-        "demasiados": "Máximo {max} plazos."
-      }
     }
   },
   "planes": {
@@ -4207,20 +4190,13 @@
       "pickupDaysHint": "Se muestra al cliente que va a recoger: «Plazo para retirar el pedido». Vacío = no se muestra.",
       "pickupDaysInvalid": "El plazo va de 1 a 30 días.",
       "payTitle": "¿Cómo pueden pagar tus clientes?",
-      "payHint": "Si eliges métodos, el cliente elige uno al pedir. A domicilio solo se ofrece transferencia o pago a plazo (con adelanto por transferencia). Nada se cobra en línea.",
+      "payHint": "Si eliges métodos, el cliente elige uno al pedir. A domicilio solo se ofrece transferencia. Nada se cobra en línea.",
       "payCash": "Efectivo",
       "payTransfer": "Transferencia",
       "payCard": "Tarjeta al recibir",
-      "payDeferred": "Pago a plazo",
-      "payDeferredNone": "Configura plazos en Configuración → Terminal/Plazos para ofrecer esta opción.",
       "transferInfo": "Datos para transferencia",
       "transferInfoHint": "Banco, titular y CLABE. Solo los verá quien tenga el enlace de su pedido.",
-      "errTransferInfo": "Escribe los datos para transferencia o quita esa opción.",
-      "errDeferredNone": "Configura al menos un plazo o quita «Pago a plazo».",
-      "adelantoLabel": "Adelanto a domicilio con pago a plazo (%)",
-      "adelantoHint": "Lo paga el cliente por transferencia antes de la entrega. Por defecto 30%.",
-      "errAdelanto": "El adelanto debe ser un número entero de 0 a 100.",
-      "errDeferredInfo": "Pago a plazo a domicilio necesita los datos de transferencia para el adelanto."
+      "errTransferInfo": "Escribe los datos para transferencia o quita esa opción."
     },
     "products": {
       "filters": {

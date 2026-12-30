@@ -70,36 +70,12 @@ export function clienteDelPedido(
 
 /** Método con el que arranca el cobro de un pedido: lo que eligió el cliente en el catálogo. */
 export interface CobroInicial {
-  metodo: "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | "CREDITO" | null;
-  /** Plazo del diferido, si el negocio aún lo ofrece. */
-  plazoId: string | null;
-  /** Pago dividido precargado: adelanto por transferencia y el resto a crédito (pedidos a domicilio). */
-  dividido: { metodo: "TRANSFERENCIA" | "CREDITO"; monto: string }[] | null;
+  metodo: "EFECTIVO" | "TRANSFERENCIA" | "TARJETA" | null;
 }
 
-export function cobroInicialDelPedido(
-  pedido: { pago_preferido?: string | null; pago_plazo_id?: string | null; pago_adelanto?: number | null },
-  opciones: { permiteCredito: boolean; plazos: { id: string }[] }
-): CobroInicial {
+/** Un pedido viejo con «Pago a plazo» (función retirada) arranca sin método: el cajero elige. */
+export function cobroInicialDelPedido(pedido: { pago_preferido?: string | null }): CobroInicial {
   const pref = pedido.pago_preferido ?? null;
-  if (pref === "EFECTIVO" || pref === "TRANSFERENCIA" || pref === "TARJETA") {
-    return { metodo: pref, plazoId: null, dividido: null };
-  }
-  if (pref !== "DIFERIDO" || !opciones.permiteCredito) {
-    return { metodo: null, plazoId: null, dividido: null };
-  }
-  const plazoId =
-    pedido.pago_plazo_id && opciones.plazos.some((p) => p.id === pedido.pago_plazo_id) ? pedido.pago_plazo_id : null;
-  const adelanto = pedido.pago_adelanto ?? null;
-  if (adelanto != null && adelanto > 0) {
-    return {
-      metodo: null,
-      plazoId,
-      dividido: [
-        { metodo: "TRANSFERENCIA", monto: adelanto.toFixed(2) },
-        { metodo: "CREDITO", monto: "" },
-      ],
-    };
-  }
-  return { metodo: "CREDITO", plazoId, dividido: null };
+  if (pref === "EFECTIVO" || pref === "TRANSFERENCIA" || pref === "TARJETA") return { metodo: pref };
+  return { metodo: null };
 }

@@ -13,7 +13,6 @@ import { almacenDelNavegador, guardarPedido } from "../mis-pedidos";
 import { costoEnvioDeBase, textoEnvio, totalConEnvio } from "../envio";
 import {
   ETIQUETA_METODO_CLIENTE,
-  calcularAdelanto,
   metodosParaEntrega,
   metodosValidos,
   preferenciaCompleta,
@@ -39,8 +38,6 @@ export function FormularioPedido({
   subtotal,
   moneda,
   metodosPago,
-  adelantoPorcentaje,
-  plazosDiferidos,
   onEnviado,
 }: {
   slug: string;
@@ -54,9 +51,6 @@ export function FormularioPedido({
   moneda: Moneda;
   /** Métodos que el negocio pregunta (182). Vacío = no se pregunta. */
   metodosPago: string[];
-  /** % del adelanto a domicilio con «Pago a plazo» (184). */
-  adelantoPorcentaje: number;
-  plazosDiferidos: { id: string; nombre: string; dias: number }[];
   onEnviado: () => void;
 }) {
   const router = useRouter();
@@ -76,17 +70,13 @@ export function FormularioPedido({
   const [tocado, setTocado] = useState(false);
   const metodos = metodosParaEntrega(metodosValidos(metodosPago), entrega);
   const [pago, setPago] = useState<MetodoPagoCatalogo | null>(null);
-  const [plazoId, setPlazoId] = useState<string | null>(null);
-  const eleccionPago: PreferenciaPago | null = pago ? { pago, plazoId } : null;
+  const eleccionPago: PreferenciaPago | null = pago ? { pago } : null;
   const pagoOk = preferenciaCompleta(metodos, eleccionPago);
   // Si cambia cómo lo recibe y el método elegido ya no aplica, se limpia la elección.
   const cambiarEntrega = (valor: EntregaPedido) => {
     setEntrega(valor);
     const permitidos = metodosParaEntrega(metodosValidos(metodosPago), valor);
-    if (pago && !permitidos.includes(pago)) {
-      setPago(null);
-      setPlazoId(null);
-    }
+    if (pago && !permitidos.includes(pago)) setPago(null);
   };
 
   const nombreOk = nombreAltaValido(nombre);
@@ -112,7 +102,7 @@ export function FormularioPedido({
           entrega,
           direccion: entrega === "domicilio" ? direccion : "",
           nota,
-          ...(pago ? { pago, plazoId: pago === "DIFERIDO" ? plazoId : null } : {}),
+          ...(pago ? { pago } : {}),
           items: lineasAItems(lineas),
           acepto: true,
           token,
@@ -252,10 +242,7 @@ export function FormularioPedido({
                   name="pago"
                   value={valor}
                   checked={pago === valor}
-                  onChange={() => {
-                    setPago(valor);
-                    if (valor !== "DIFERIDO") setPlazoId(null);
-                  }}
+                  onChange={() => setPago(valor)}
                   className="sr-only"
                 />
                 {ETIQUETA_METODO_CLIENTE[valor]}
@@ -263,45 +250,8 @@ export function FormularioPedido({
             ))}
           </div>
 
-          {pago === "DIFERIDO" && (
-            <div className="mt-3">
-              <span className="mb-1 block text-xs font-medium text-slate-700">Elige el plazo</span>
-              <div className="grid grid-cols-1 gap-2">
-                {plazosDiferidos.map((p) => (
-                  <label
-                    key={p.id}
-                    className={`flex min-h-11 cursor-pointer items-center justify-between rounded-xl border px-3 text-sm ${
-                      plazoId === p.id ? "border-transparent text-white" : "border-slate-200 text-slate-700"
-                    }`}
-                    style={plazoId === p.id ? { backgroundColor: color } : undefined}
-                  >
-                    <input
-                      type="radio"
-                      name="plazo"
-                      value={p.id}
-                      checked={plazoId === p.id}
-                      onChange={() => setPlazoId(p.id)}
-                      className="sr-only"
-                    />
-                    <span className="font-medium">{p.nombre}</span>
-                    <span className="text-xs opacity-80">{p.dias} días</span>
-                  </label>
-                ))}
-              </div>
-              {entrega === "domicilio" && (
-                <p className="mt-2 rounded-lg bg-slate-100 px-3 py-2 text-xs text-slate-700">
-                  Adelanto por transferencia: {adelantoPorcentaje}%
-                  {subtotal !== null ? ` (${formatearPrecio(calcularAdelanto(subtotal, adelantoPorcentaje), moneda)})` : ""} antes de la
-                  entrega. El resto va a tu plazo.
-                </p>
-              )}
-              <p className="mt-2 text-xs text-slate-500">Tu plazo queda como solicitud: {negocio} lo confirma.</p>
-            </div>
-          )}
           {tocado && !pagoOk && (
-            <p className="mt-1 text-xs text-red-600">
-              {pago === "DIFERIDO" ? "Elige un plazo." : "Elige cómo prefieres pagar."}
-            </p>
+            <p className="mt-1 text-xs text-red-600">Elige cómo prefieres pagar.</p>
           )}
         </fieldset>
       )}

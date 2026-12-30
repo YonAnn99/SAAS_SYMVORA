@@ -72,44 +72,14 @@ describe("cliente del pedido al cobrar", () => {
 });
 
 describe("método inicial del cobro según el pedido", () => {
-  const plazos = [{ id: "p15" }];
-  const base = { pago_plazo_id: null, pago_adelanto: null };
-  const abierto = { permiteCredito: true, plazos };
-
   it("efectivo, transferencia y tarjeta se preseleccionan tal cual", () => {
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: "EFECTIVO" }, abierto).metodo).toBe("EFECTIVO");
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: "TRANSFERENCIA" }, abierto).metodo).toBe("TRANSFERENCIA");
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: "TARJETA" }, abierto).metodo).toBe("TARJETA");
+    expect(cobroInicialDelPedido({ pago_preferido: "EFECTIVO" }).metodo).toBe("EFECTIVO");
+    expect(cobroInicialDelPedido({ pago_preferido: "TRANSFERENCIA" }).metodo).toBe("TRANSFERENCIA");
+    expect(cobroInicialDelPedido({ pago_preferido: "TARJETA" }).metodo).toBe("TARJETA");
   });
 
-  it("diferido sin adelanto: fiado con el plazo del pedido si el negocio lo ofrece", () => {
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: "DIFERIDO", pago_plazo_id: "p15" }, abierto)).toEqual({
-      metodo: "CREDITO",
-      plazoId: "p15",
-      dividido: null,
-    });
-  });
-
-  it("plazo ya retirado: fiado sin plazo", () => {
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: "DIFERIDO", pago_plazo_id: "x" }, abierto).plazoId).toBeNull();
-  });
-
-  it("diferido con adelanto (domicilio): dividido con transferencia por el adelanto y el resto a crédito", () => {
-    const r = cobroInicialDelPedido({ pago_preferido: "DIFERIDO", pago_plazo_id: "p15", pago_adelanto: 147 }, abierto);
-    expect(r.metodo).toBeNull();
-    expect(r.dividido).toEqual([
-      { metodo: "TRANSFERENCIA", monto: "147.00" },
-      { metodo: "CREDITO", monto: "" },
-    ]);
-    expect(r.plazoId).toBe("p15");
-  });
-
-  it("sin módulo de crédito o sin preferencia: no preselecciona nada", () => {
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: "DIFERIDO" }, { permiteCredito: false, plazos })).toEqual({
-      metodo: null,
-      plazoId: null,
-      dividido: null,
-    });
-    expect(cobroInicialDelPedido({ ...base, pago_preferido: null }, abierto).metodo).toBeNull();
+  it("un pedido viejo con «a plazo» (función retirada) o sin preferencia no preselecciona nada", () => {
+    expect(cobroInicialDelPedido({ pago_preferido: "DIFERIDO" })).toEqual({ metodo: null });
+    expect(cobroInicialDelPedido({ pago_preferido: null }).metodo).toBeNull();
   });
 });

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
-import { Check, Loader2, Printer } from "lucide-react";
+import { Check, Loader2, MessageCircle, Printer } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { SpecularActionButton } from "@/components/ui/specular-action-button";
@@ -17,6 +17,9 @@ import {
 import { useCurrentTenant } from "@/hooks/use-current-tenant";
 import { usePermissions } from "@/hooks/use-permissions";
 import { Link } from "@/i18n/navigation";
+import { TelefonoInput } from "@/components/ui/telefono-input";
+import { PAIS_POR_DEFECTO } from "@/lib/telefono";
+import { descargarTicketPng, enlaceChatWhatsApp, nombreArchivoTicket, telefonoClienteParaWhatsApp, telefonoParaWhatsApp } from "../ticket-whatsapp";
 import { clavePagoI18n } from "../ticket-format";
 import { TicketCuerpo } from "./ticket-cuerpo";
 import { useTicketConfigEfectiva } from "../use-ticket-config";
@@ -54,6 +57,48 @@ export function TicketReceipt({
   const [imprimiendo, setImprimiendo] = useState(false);
   const [impreso, setImpreso] = useState<string | null>(null);
   const autoHecho = useRef<string | null>(null);
+  // Compartir por WhatsApp: se descarga el ticket como imagen y se abre el chat del cliente.
+  const vistaRef = useRef<HTMLDivElement>(null);
+  const [generando, setGenerando] = useState(false);
+  const [pidiendoNumero, setPidiendoNumero] = useState(false);
+  const [paisWa, setPaisWa] = useState(PAIS_POR_DEFECTO);
+  const [numeroWa, setNumeroWa] = useState("");
+  const [errorNumero, setErrorNumero] = useState(false);
+
+  const compartirWhatsApp = async (telefono: string) => {
+    const enlace = enlaceChatWhatsApp(telefono);
+    if (!enlace || !vistaRef.current || !receipt) return;
+    // El chat se abre DENTRO del clic (si no, el navegador bloquea la ventana); la imagen se descarga después.
+    window.open(enlace, "_blank", "noopener,noreferrer");
+    setGenerando(true);
+    try {
+      await descargarTicketPng(vistaRef.current, nombreArchivoTicket(receipt.reference));
+      toast.success(t("pos.receipt.whatsappDone"));
+      setPidiendoNumero(false);
+    } catch {
+      toast.error(t("pos.receipt.whatsappError"));
+    } finally {
+      setGenerando(false);
+    }
+  };
+
+  const alPulsarWhatsApp = () => {
+    const conocido = telefonoClienteParaWhatsApp(receipt?.customerPhone);
+    if (conocido) void compartirWhatsApp(conocido);
+    else {
+      setErrorNumero(false);
+      setPidiendoNumero(true);
+    }
+  };
+
+  const enviarConNumero = () => {
+    const e164 = telefonoParaWhatsApp(paisWa, numeroWa);
+    if (!e164) {
+      setErrorNumero(true);
+      return;
+    }
+    void compartirWhatsApp(e164);
+  };
 
   // `conGesto`: true solo con el boton Imprimir. La impresion automatica al
   // cobrar no tiene toque, así que nunca abre el selector del navegador.
@@ -120,7 +165,7 @@ export function TicketReceipt({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-sm">
+        <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-base">
               <Check className="h-4 w-4 text-emerald-500" />
@@ -128,21 +173,35 @@ export function TicketReceipt({
             </DialogTitle>
           </DialogHeader>
 
-          <div className="ticket-preview max-h-[55vh] overflow-y-auto rounded-lg bg-white p-4 text-black">
+          <div ref={vistaRef} className="ticket-preview min-w-0 max-h-[55vh] overflow-y-auto rounded-lg bg-white p-4 text-black [scrollbar-gutter:stable_both-edges]">
             {cuerpoTicket}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="min-w-0 gap-2 sm:flex-nowrap">
             <Button
               variant="outline"
-              className="h-8 w-full sm:w-auto"
+              className="h-8 w-full min-w-0 px-2 sm:w-auto sm:flex-1"
               onClick={() => onOpenChange(false)}
             >
               {t("pos.terminal.accept")}
             </Button>
             <SpecularActionButton
+              tone="neutral"
+              className="h-8 w-full min-w-0 px-2 sm:w-auto sm:flex-1"
+              onClick={alPulsarWhatsApp}
+              disabled={generando}
+              aria-label={t("pos.receipt.whatsapp")}
+            >
+              {generando ? (
+                <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
+              ) : (
+                <MessageCircle className="h-3.5 w-3.5 mr-1.5" />
+              )}
+              {t("pos.receipt.whatsapp")}
+            </SpecularActionButton>
+            <SpecularActionButton
               tone="money"
-              className="h-8 w-full sm:w-auto"
+              className="h-8 w-full min-w-0 px-2 sm:w-auto sm:flex-1"
               onClick={imprimir}
               disabled={imprimiendo}
             >
@@ -173,6 +232,31 @@ export function TicketReceipt({
                   : t("pos.receipt.printsDirect", { nombre: impresora.config?.nombre ?? t("pos.receipt.thePrinter") })}
             </p>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={pidiendoNumero} onOpenChange={setPidiendoNumero}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-base">{t("pos.receipt.whatsappAskPhone")}</DialogTitle>
+          </DialogHeader>
+          <TelefonoInput
+            pais={paisWa}
+            numero={numeroWa}
+            onPaisChange={setPaisWa}
+            onNumeroChange={(v) => {
+              setNumeroWa(v);
+              setErrorNumero(false);
+            }}
+            invalido={errorNumero}
+          />
+          {errorNumero && <p className="text-xs text-destructive">{t("pos.receipt.whatsappPhoneInvalid")}</p>}
+          <DialogFooter>
+            <SpecularActionButton tone="principal" className="h-8 w-full sm:w-auto" onClick={enviarConNumero} disabled={generando}>
+              {generando && <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />}
+              {t("pos.receipt.whatsappSend")}
+            </SpecularActionButton>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
 

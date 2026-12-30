@@ -241,6 +241,7 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     si falta stock, `requiere_revision`). Antes la terminal no conocía variantes y cobraba SIEMPRE el 16 % de IVA.
     El webhook traduce el status con `estadoTerminal` (solo estados finales). Cancelar: si Mercado Pago no deja (ya está
     en la terminal), la ruta responde 409 `en_terminal` y el POS sigue esperando; nunca se marca pagada por error.
+  - **Ticket por WhatsApp** (2026-12-29, `features/pos/ticket-whatsapp.ts`, botón en `ticket-receipt.tsx`: al cobrar y en la reimpresión del historial): descarga el ticket como PNG (`html-to-image`, con `import()`) y abre `wa.me/<celular del cliente>`; el cajero adjunta la imagen a mano (WhatsApp no deja adjuntar desde un enlace). Sin celular de cliente pide el número con lada y no lo guarda.
   - **Ticket personalizable** (pestaña «Ticket» en Configuración, 2026-11-27): `configuracion_json.ticket_config`, lógica pura en
     `features/pos/ticket-config.ts` (defaults = el ticket de siempre; topes de largo; `ticketConfigEfectiva` fuerza «Generado con
     SYMVORA» en Básico). Un solo cuerpo de ticket (`features/pos/components/ticket-cuerpo.tsx`) para pantalla, impresión y vista
@@ -536,6 +537,7 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     toast + sonido en la app al llegar el `pedido_nuevo` por Realtime (`features/notificaciones/pedido-aviso.ts`; sonido apagable en el navegador).
   - Funciones viejas `confirmar_pedido`/`cambiar_estado_pedido` ahora responden «recarga la página»: pestañas con el código anterior ven ese aviso.
   - Pendiente: edición de productos con variante, avisos automáticos al cliente, reserva de stock al aceptar, pagos parciales.
+- **Pagos diferidos RETIRADOS de la interfaz (2026-12-29, decisión del dueño):** ya no hay tarjeta de plazos en Configuración, «Pago a plazo» en el catálogo, plazo en el cobro del pedido ni en el POS. La base conserva columnas, RPC (migraciones 181-186) y `pos_config.pagos_diferidos` por compatibilidad con pestañas abiertas y pedidos viejos (se siguen mostrando); `metodosValidos` descarta `DIFERIDO` de los catálogos. Quitarlos de la base sería un segundo paso aparte (dos pasos, sin DROP directo).
 - **Envío a domicilio** (migración 144, 2026-11-25): el admin fija `catalogos_en_linea.costo_envio` en Catálogo en línea → Personalizar (NULL = «el negocio
   lo confirma», 0 = gratis, n = costo, 0–99,999). Un trigger BEFORE INSERT (`_pedido_copiar_costo_envio`) lo COPIA a `pedidos_catalogo.costo_envio` en pedidos a
   domicilio (los hechos conservan el que vio su cliente); recoger lo deja NULL. **El envío NO entra a la venta** (el motor solo conoce productos y la comparación
@@ -926,7 +928,12 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
 - **Verificación:**
   - `npx tsc --noEmit`, `npx vitest run` (1153 tests al 2026-10-16) y ESLint sobre los archivos tocados.
   - `next build` usa `--webpack`.
-- **Migraciones:** van numeradas en `supabase/migrations/` (hoy hasta la 146 —141-142 pedidos, 146 estados propios del pedido, 143 nivel Pro de los 4 clientes que ya pagaban, 144 costo de envío y 145 bono de primera venta, aplicadas—; la 139 se aplica tras el deploy; ojo: la 010 se aplicó hasta el 2026-10-07) y se aplican con el MCP
+- **Migraciones:** viven en `supabase/migrations/`. **Toda migración nueva se nombra `YYYYMMDDHHMM_descripcion.sql`**
+  (fecha y hora; ver `CONTRIBUTING.md`), nunca con el siguiente número: así dos personas no eligen el mismo. Las viejas
+  numeradas (hasta la `165_`) no se renombran. `node scripts/verificar-migraciones.mjs` (corre en CI) falla con un número
+  duplicado; el `140` repetido es la excepción aceptada. Notas del historial: 141-142 pedidos, 146 estados propios del
+  pedido, 143 nivel Pro de los 4 clientes que ya pagaban, 144 costo de envío y 145 bono de primera venta, aplicadas; la 139
+  se aplica tras el deploy; la 010 se aplicó hasta el 2026-10-07. Se aplican con el MCP
   `apply_migration`. Antes de dar algo por aplicado, prueba con transacción revertida.
 - **Turbopack en bucle `FATAL`:** detén el dev server y borra `.next/cache/turbopack`.
 - **Inglés del sistema (por fases, desde el 2026-11-12):**
