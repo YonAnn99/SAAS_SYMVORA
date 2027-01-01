@@ -1395,13 +1395,18 @@
       "label": "Descuento",
       "labelPct": "Descuento ({valor} %)",
       "title": "Descuento en: {importe}",
-      "amount": "Descuento en monto",
-      "percent": "Descuento porcentual",
+      "percent": "Porcentaje %",
+      "fixed": "Monto fijo {simbolo}",
+      "equals": "Equivale a {valor}",
+      "unitPrice": "Precio unitario {simbolo}",
+      "equalsPrice": "Descuento de {monto} ({pct} %)",
+      "labelPrice": "Precio {precio}",
       "apply": "Aplicar descuento",
       "cancel": "Cancelar",
       "remove": "Quitar descuento",
       "max": "Máximo {tope} % del ticket.",
       "errors": {
+        "solo-bajar": "Solo puedes bajar el precio",
         "cero": "Escribe un descuento mayor que cero",
         "mas-de-100": "El porcentaje no puede pasar de 100",
         "mayor-que-subtotal": "El descuento no puede ser mayor que el importe del producto",
@@ -1416,9 +1421,11 @@
       "title": "Descuento a la compra",
       "percent": "Porcentaje %",
       "fixed": "Monto fijo {simbolo}",
+      "totalToPay": "Total a pagar {simbolo}",
       "max": "Máximo {tope} % del ticket.",
       "apply": "Aplicar descuento",
       "errors": {
+        "solo-bajar": "Solo puedes bajar el total",
         "cero": "Escribe un descuento mayor que cero",
         "mas-de-100": "El porcentaje no puede pasar de 100",
         "mayor-que-subtotal": "El descuento no puede ser mayor que el subtotal",
@@ -1473,6 +1480,9 @@
       "thePrinter": "la impresora",
       "whatsapp": "WhatsApp",
       "whatsappDone": "Ticket descargado. Adjúntalo en el chat de WhatsApp.",
+      "whatsappShared": "Ticket listo para compartir.",
+      "whatsappOpenChat": "Abrir WhatsApp",
+      "whatsappSavedFile": "Imagen guardada. Ábrela y envíala por WhatsApp.",
       "whatsappError": "No se pudo generar la imagen del ticket",
       "whatsappAskPhone": "¿A qué número le mandas el ticket?",
       "whatsappPhoneInvalid": "Escribe un celular válido",
@@ -2928,7 +2938,7 @@
       "porCobrar": "Por cobrar"
     },
     "status": {
-      "nuevo": "Nuevo",
+      "nuevo": "Pendiente",
       "confirmado": "Confirmado",
       "pago": "Pago recibido",
       "en_produccion": "En preparación",
@@ -3015,7 +3025,7 @@
       "noStates": "No hay estados disponibles para este tipo de pedido.",
       "current": "actual",
       "manageStates": "Administrar mis estados",
-      "accept": "Aceptar pedido",
+      "accept": "Confirmar pedido",
       "markPaid": "Marcar pagado",
       "changeStatus": "Cambiar estado",
       "edit": "Editar productos",
@@ -3029,8 +3039,8 @@
       "remove": "Quitar del pedido",
       "saveEdit": "Guardar cambios",
       "toast": {
-        "paid": "Pago registrado: la venta ya descontó el stock",
-        "accepted": "Pedido aceptado",
+        "paid": "Pago registrado",
+        "accepted": "Pedido confirmado: el stock ya bajó",
         "edited": "Productos actualizados",
         "notes": "Mensajes guardados",
         "state": "Estado actualizado",
@@ -3070,7 +3080,22 @@
         "up": "Subir",
         "down": "Bajar",
         "delete": "Borrar",
-        "add": "Nuevo estado"
+        "add": "Nuevo estado",
+        "infoTitle": "Cómo funcionan los estados",
+        "info": {
+          "pending": {
+            "name": "Pendiente",
+            "desc": "Aparece cuando el cliente realiza el pedido. Este estado no afecta el stock."
+          },
+          "confirmed": {
+            "name": "Confirmado",
+            "desc": "Aparece cuando el pedido es confirmado por el vendedor. A partir de este estado, su stock disminuye."
+          },
+          "paid": {
+            "name": "Pago",
+            "desc": "Aparece luego de registrar el pago. Puedes seguir cambiando el estado del pedido después de cobrarlo."
+          }
+        }
       },
       "stateTitle": "Estado del pedido",
       "notifyAsk": "¿Avisarle al cliente este cambio?",
@@ -3087,7 +3112,14 @@
       "paidWith": "Pagado con {metodo}",
       "methodCredit": "Crédito / Fiado",
       "discountTicket": "Descuento del ticket",
-      "discountTicketPct": "Descuento del ticket ({valor} %)"
+      "discountTicketPct": "Descuento del ticket ({valor} %)",
+      "acceptHint": "Al confirmar, el stock de sus productos baja. El pago se registra aparte.",
+      "shortage": {
+        "title": "Ya no hay stock de:",
+        "line": "{nombre} (quedan {quedan})",
+        "notify": "Avisar al cliente",
+        "removeAndEdit": "Quitar agotados y editar"
+      }
     }
   },
   "planes": {

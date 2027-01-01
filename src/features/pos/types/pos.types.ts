@@ -1,6 +1,6 @@
 import type { InsumoLinea } from "@/features/inventory/insumos";
 import type { Cliente, Producto } from "@/lib/types/database";
-import type { DescuentoTicket } from "../descuento-ticket";
+import type { DescuentoRenglon } from "../descuento-ticket";
 
 export type { Cliente, Producto };
 
@@ -29,7 +29,7 @@ export interface CartItem {
    * si cambia la cantidad, el 10 % sigue siendo 10 %. `usePosCart` lo convierte en
    * `descuento` (ver `aplicarDescuentosDeRenglon`). Sin él, `descuento` se respeta tal cual.
    */
-  descuentoItem?: DescuentoTicket | null;
+  descuentoItem?: DescuentoRenglon | null;
   /**
    * Parte de `descuento` que vino del descuento de TODO el ticket. Solo lo fija `usePosCart`
    * (`repartirDescuento`); en el carrito guardado no existe.

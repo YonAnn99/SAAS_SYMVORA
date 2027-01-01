@@ -1190,8 +1190,10 @@ export default function POSPage() {
     if (correccion && selectedPayment === "TARJETA_TERMINAL") {
       fallar(tc("noTerminal"));
     }
-    if (cobroPedido && (selectedPayment === "TARJETA_TERMINAL" || lealtad.tarjeta)) {
-      fallar(tCobro(lealtad.tarjeta ? "loyalty" : "noTerminal"));
+    // Con tarjeta de lealtad el pedido SÍ se cobra aquí (el servidor usa el contexto guardado en el pedido);
+    // solo la terminal queda fuera.
+    if (cobroPedido && selectedPayment === "TARJETA_TERMINAL") {
+      fallar(tCobro("noTerminal"));
     }
 
     if (selectedPayment === "TARJETA_TERMINAL") {
@@ -1277,6 +1279,8 @@ export default function POSPage() {
           ? await cobrarPedidoPos({
               ...cobro,
               pedidoId: cobroPedido.pedidoId,
+              // Solo para sincronizar el pase de Google Wallet; el contexto del canje lo lee el servidor del pedido.
+              tarjetaLealtadId: lealtad.tarjeta?.id ?? null,
               idempotencyKey: crypto.randomUUID(),
             })
           : await completeSale({
@@ -1456,7 +1460,7 @@ export default function POSPage() {
     lealtad.programa?.premio_tipo === "producto"
       ? products.find((p) => p.id === lealtad.programa?.premio_producto_id) ?? null
       : null;
-  const tiraLealtad =
+  const tiraLealtadBase =
     lealtad.tarjeta && lealtad.programa ? (
       <TiraLealtadPos
         tarjeta={lealtad.tarjeta}
@@ -1487,6 +1491,16 @@ export default function POSPage() {
         }
       />
     ) : null;
+  // Cobrando un pedido, la tarjeta se cobra COMO SE GUARDÓ (canje, puntos, cupón y tarjeta prestada los lee el
+  // servidor del pedido): los controles se bloquean para que el total mostrado sea el que se cobra.
+  const tiraLealtad =
+    tiraLealtadBase && cobroPedido ? (
+      <div className="pointer-events-none select-none opacity-90" aria-disabled="true">
+        {tiraLealtadBase}
+      </div>
+    ) : (
+      tiraLealtadBase
+    );
 
   // Una sola fuente para las dos instancias del panel de cobro (escritorio y
   // hoja movil). Estaban escritas por separado, y esa duplicacion es la que

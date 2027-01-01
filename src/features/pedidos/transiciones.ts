@@ -4,8 +4,9 @@ import type { EstadoPropio, EstadoBase, Pedido } from "./types";
  * Qué puede hacer el negocio con un pedido (migración 146). Espejo de las funciones de la base: la base manda; esto
  * decide qué botones se pintan.
  *
- *   nuevo ──aceptar──▶ confirmado ──▶ (estados propios del negocio, en_curso) ──▶ entregado
- *   Pagar es APARTE del estado: `registrar_pago_pedido` crea la venta (stock + caja) una sola vez.
+ *   nuevo («Pendiente», no toca stock) ──aceptar──▶ confirmado (BAJA el stock: reserva) ──▶ (estados propios, en_curso) ──▶ entregado
+ *   Pagar es APARTE del estado y no lo cierra: `registrar_pago_pedido` libera la reserva y crea la venta (stock + caja)
+ *   una sola vez; después se puede seguir cambiando el estado (migración 202612311600).
  *   Editar productos solo mientras no esté pagado ni cerrado. Cancelar vale hasta entregado.
  */
 
@@ -60,6 +61,24 @@ export function diferenciaDePrecio(mensaje: string | null | undefined): { pedido
   const pedido = Number(m[1]);
   const venta = Number(m[2]);
   return Number.isFinite(pedido) && Number.isFinite(venta) ? { pedido, venta } : null;
+}
+
+/** Productos que no alcanzan al confirmar: la base los nombra tras «Stock insuficiente:» (migración 202612311800). */
+export interface ProductoSinStock {
+  nombre: string;
+  quedan: number;
+}
+
+export function productosSinStock(mensaje: string | null | undefined): ProductoSinStock[] {
+  const m = /Stock insuficiente:\s*(.+)$/i.exec(mensaje ?? "");
+  if (!m) return [];
+  return m[1]
+    .split(" | ")
+    .map((txt) => {
+      const x = /^(.*)\s\(quedan\s+([\d.]+)\)\s*$/.exec(txt.trim());
+      return x ? { nombre: x[1].trim(), quedan: Number(x[2]) } : { nombre: txt.trim(), quedan: 0 };
+    })
+    .filter((p) => p.nombre !== "");
 }
 
 export type CodigoErrorPedido =

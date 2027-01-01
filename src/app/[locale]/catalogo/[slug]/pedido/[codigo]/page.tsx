@@ -57,7 +57,6 @@ export default async function SeguimientoPedidoPage({ params }: Props) {
   const colorEstado = pedido.estado_color && /^#[0-9a-f]{6}$/i.test(pedido.estado_color) ? pedido.estado_color : color;
   const whatsapp = (pedido.whatsapp ?? "").replace(/\D/g, "");
   const envio = pedido.entrega === "domicilio" ? costoEnvioDeBase(pedido.costo_envio) : null;
-  const eventos = pedido.eventos.filter((e) => e.tipo !== "mensaje");
   const mapa = pedido.direccion_negocio
     ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pedido.direccion_negocio)}`
     : null;
@@ -87,7 +86,7 @@ export default async function SeguimientoPedidoPage({ params }: Props) {
             {cancelado ? <Circle className="h-6 w-6" /> : <Check className="h-6 w-6" />}
           </span>
           <p className="text-xl font-semibold" style={{ color: colorEstado }}>
-            {pedido.estado_nombre}
+            {pedido.estado === "nuevo" ? "Pendiente" : pedido.estado_nombre}
           </p>
           <p className="text-xs text-slate-500">{fechaHora(pedido.actualizado_en ?? pedido.creado_en)}</p>
 
@@ -137,30 +136,6 @@ export default async function SeguimientoPedidoPage({ params }: Props) {
             <p className="rounded-xl bg-amber-50 px-4 py-3 text-left text-sm text-amber-900">{pedido.mensaje_cliente}</p>
           )}
         </section>
-
-        {eventos.length > 0 && (
-          <section className="rounded-2xl bg-white p-5 shadow-sm">
-            <h2 className="mb-3 text-sm font-semibold">Avance</h2>
-            <ol className="space-y-3" aria-label="Avance de tu pedido">
-              {eventos.map((e, i) => {
-                const etiqueta = e.etiqueta === "nuevo" ? "Pedido recibido" : e.etiqueta;
-                return (
-                  <li key={`${e.en}-${i}`} className="flex items-start gap-3 text-sm">
-                    <span
-                      className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: e.color ?? color }}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium">{etiqueta}</span>
-                      <span className="block text-xs text-slate-500">{fechaHora(e.en)}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        )}
 
         <section className="rounded-2xl bg-white p-5 shadow-sm">
           <h2 className="mb-2 text-sm font-semibold">Detalles del pedido</h2>

@@ -19,11 +19,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { usePermissions } from "@/hooks/use-permissions";
-import { cn } from "@/lib/utils";
 import { useCartStore } from "../stores/cart";
+import { SelectorTipoDescuento } from "./selector-tipo-descuento";
 import {
   TOPE_DESCUENTO_CAJERO_PCT,
   errorDescuentoTicketConRenglones,
+  netoTrasRenglones,
   type TipoDescuento,
 } from "../descuento-ticket";
 
@@ -45,13 +46,25 @@ export function DescuentoTicketControl({
   const tope = can("sales.discount_unlimited") ? null : TOPE_DESCUENTO_CAJERO_PCT;
 
   const [abierto, setAbierto] = useState(false);
-  const [tipo, setTipo] = useState<TipoDescuento>("porcentaje");
+  const [tipo, setTipo] = useState<TipoDescuento | "total">("porcentaje");
   const [valor, setValor] = useState("");
 
   const aplicar = () => {
-    const propuesto = { tipo, valor: parseFloat(valor) || 0 };
+    const items = useCartStore.getState().items;
+    const escrito = parseFloat(valor) || 0;
+    // «Total a pagar»: se escribe lo que se quiere cobrar y se guarda la diferencia como un monto
+    // de todo el ticket (no se reparte a la vista entre los productos).
+    const neto = netoTrasRenglones(items);
+    if (tipo === "total" && !(escrito < neto)) {
+      toast.error(t("errors.solo-bajar"));
+      return;
+    }
+    const propuesto: { tipo: TipoDescuento; valor: number } =
+      tipo === "total"
+        ? { tipo: "monto", valor: Math.round((neto - escrito) * 100) / 100 }
+        : { tipo, valor: escrito };
     const error = errorDescuentoTicketConRenglones({
-      items: useCartStore.getState().items,
+      items,
       propuesto,
       topePct: tope,
     });
@@ -102,26 +115,18 @@ export function DescuentoTicketControl({
         <BadgePercent className="h-3.5 w-3.5" />
         {t("add")}
       </PopoverTrigger>
-      <PopoverContent side="top" align="start" className="w-64 space-y-3 p-3">
+      <PopoverContent side="top" align="start" className="w-72 space-y-3 p-3">
         <p className="text-sm font-medium">{t("title")}</p>
-        {/* % o $: segmentado, igual que el selector Agrupado/Desglosado. */}
-        <div className="flex rounded-lg border border-border bg-muted/40 p-0.5">
-          {(["porcentaje", "monto"] as const).map((opcion) => (
-            <button
-              key={opcion}
-              type="button"
-              onClick={() => setTipo(opcion)}
-              className={cn(
-                "flex-1 rounded-md px-2 py-1 text-xs font-medium transition-all",
-                tipo === opcion
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              )}
-            >
-              {opcion === "porcentaje" ? t("percent") : t("fixed", { simbolo })}
-            </button>
-          ))}
-        </div>
+        {/* % o $: el mismo selector que el descuento de un producto. */}
+        <SelectorTipoDescuento
+          tipo={tipo}
+          onChange={setTipo}
+          opciones={[
+            { tipo: "porcentaje", etiqueta: t("percent") },
+            { tipo: "monto", etiqueta: t("fixed", { simbolo }) },
+            { tipo: "total", etiqueta: t("totalToPay", { simbolo }) },
+          ]}
+        />
         <div className="relative">
           <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
             {tipo === "porcentaje" ? "%" : simbolo}
@@ -132,7 +137,7 @@ export function DescuentoTicketControl({
             inputMode="decimal"
             min="0"
             step={tipo === "porcentaje" ? "1" : "0.01"}
-            placeholder={tipo === "porcentaje" ? "10" : "50.00"}
+            placeholder={tipo === "porcentaje" ? "10" : tipo === "total" ? "80.00" : "50.00"}
             value={valor}
             onChange={(e) => setValor(e.target.value)}
             onKeyDown={(e) => e.key === "Enter" && aplicar()}

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
-import { Loader2, MessageCircle, Pencil } from "lucide-react";
+import { AlertTriangle, Loader2, MessageCircle, Pencil } from "lucide-react";
 import { toast } from "sonner";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -34,9 +34,11 @@ import {
   registrarPagoPedido,
   registrarPagoPedidoDividido,
 } from "../pedidos-service";
-import { enlaceWhatsAppCliente, mensajeAlCliente } from "../mensaje-estado";
+import { enlaceWhatsAppCliente, mensajeAlCliente, mensajeSinStock } from "../mensaje-estado";
 import {
   codigoDeErrorPedido,
+  productosSinStock,
+  type ProductoSinStock,
   diferenciaDePrecio,
   estadosDisponibles,
   puedeAceptar,
@@ -85,6 +87,8 @@ export function DetallePedido({
   // Tras cambiar el estado: el enlace de WhatsApp ya escrito para ese estado (null = no hay nada que avisar).
   const [avisoEstado, setAvisoEstado] = useState<string | null>(null);
   const [trabajando, setTrabajando] = useState(false);
+  // Productos que ya no alcanzan al confirmar (los nombra la base); null = sin aviso.
+  const [faltantes, setFaltantes] = useState<ProductoSinStock[] | null>(null);
   const [metodo, setMetodo] = useState<Metodo>("EFECTIVO");
   // Débito o crédito: obligatorio con «Tarjeta» (igual que en el POS).
   const [tarjetaTipo, setTarjetaTipo] = useState<TipoTarjeta | null>(null);
@@ -118,7 +122,7 @@ export function DetallePedido({
   const envio = pedido.entrega === "domicilio" ? costoEnvioDeBase(pedido.costo_envio) : null;
   // Descuento de TODO el ticket (migración 188): se muestra una vez, no repartido entre los productos.
   const descuentoTicketTotal = pedido.pedido_items.reduce((suma, i) => suma + (i.descuento_ticket ?? 0), 0);
-  const nombreEstado = pedido.estado_nombre ?? t(`status.${pedido.estado}`);
+  const nombreEstado = pedido.estado === "nuevo" ? t("status.nuevo") : pedido.estado_nombre ?? t(`status.${pedido.estado}`);
   const enlaceAviso = pedido.cliente_telefono
     ? enlaceWhatsAppCliente(
         pedido.cliente_telefono,
@@ -135,6 +139,14 @@ export function DetallePedido({
       )
     : null;
 
+  const enlaceSinStock =
+    faltantes && pedido.cliente_telefono
+      ? enlaceWhatsAppCliente(
+          pedido.cliente_telefono,
+          mensajeSinStock({ negocio, folio: pedido.folio, nombre: pedido.cliente_nombre, faltantes, urlSeguimiento })
+        )
+      : null;
+
   // «Editar productos» se hace en el ticket del POS (igual que corregir una venta): aquí solo se
   // deja la edición pendiente y se abre el POS, que carga los renglones y guarda con editar_pedido.
   const irAEditarEnPos = () => {
@@ -146,11 +158,17 @@ export function DetallePedido({
 
   const avisoError = (error: unknown) => {
     const texto = (error as { message?: string } | null)?.message ?? String(error ?? "");
+    const sinStock = productosSinStock(texto);
+    if (sinStock.length > 0) {
+      setFaltantes(sinStock);
+      return;
+    }
     toast.error(t(`errors.${codigoDeErrorPedido(texto)}`));
   };
 
   const ejecutar = async (accion: () => Promise<unknown>, exito: string) => {
     setTrabajando(true);
+    setFaltantes(null);
     try {
       await accion();
       toast.success(exito);
@@ -466,6 +484,34 @@ export function DetallePedido({
                     {t("v2.copyLink")}
                   </Button>
                 )}
+                {puedeAceptar(pedido) && faltantes && faltantes.length > 0 && (
+                  <div role="alert" className="space-y-2 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+                    <p className="flex items-center gap-2 font-semibold">
+                      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      {t("v2.shortage.title")}
+                    </p>
+                    <ul className="list-disc space-y-0.5 pl-5">
+                      {faltantes.map((f) => (
+                        <li key={f.nombre}>{t("v2.shortage.line", { nombre: f.nombre, quedan: f.quedan })}</li>
+                      ))}
+                    </ul>
+                    <div className="flex flex-col gap-2 pt-1">
+                      {enlaceSinStock && (
+                        <a href={enlaceSinStock} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "outline", className: "gap-2" })}>
+                          <MessageCircle className="h-4 w-4" aria-hidden="true" />
+                          {t("v2.shortage.notify")}
+                        </a>
+                      )}
+                      <Button variant="outline" disabled={trabajando || !userId} onClick={irAEditarEnPos}>
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        {t("v2.shortage.removeAndEdit")}
+                      </Button>
+                    </div>
+                  </div>
+                )}
+                {puedeAceptar(pedido) && (
+                  <p className="text-xs text-muted-foreground">{t("v2.acceptHint")}</p>
+                )}
                 {puedeAceptar(pedido) && (
                   <Button disabled={trabajando || !can("orders.manage")} onClick={() => void ejecutar(() => aceptarPedido(pedido.id), t("v2.toast.accepted"))}>
                     {trabajando && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
@@ -476,9 +522,10 @@ export function DetallePedido({
                   <Button
                     disabled={trabajando || !puedeVender || !userId}
                     onClick={() => {
-                      // Sin lealtad: el cobro se hace en el POS (carrito del pedido, método, cliente y plazo).
-                      // Con tarjeta de Armada se conserva el cobro de un solo método de aquí.
-                      if (!pedido.tarjeta_lealtad_id && userId) {
+                      // El cobro se hace en el POS (carrito del pedido, método, pagos divididos, cliente y plazo),
+                      // también con tarjeta de Armada (el servidor aplica la lealtad guardada en el pedido).
+                      // La ventana de aquí queda solo de respaldo si no hay sesión de usuario.
+                      if (userId) {
                         guardarCobro({ pedidoId: pedido.id, folio: pedido.folio, userId });
                         router.push("/pos");
                         return;

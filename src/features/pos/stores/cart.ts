@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import type { CartItem } from "../types/pos.types";
 import { articulosDeLinea } from "@/lib/unidades";
-import type { DescuentoTicket } from "../descuento-ticket";
+import type { DescuentoRenglon, DescuentoTicket } from "../descuento-ticket";
 
 export type { CartItem } from "../types/pos.types";
 
@@ -41,7 +41,7 @@ interface CartStore {
   updateQuantity: (key: string, cantidad: number) => void;
   updateDiscount: (key: string, descuento: number) => void;
   /** Descuento manual de UN renglón como intención ("10 %" o "$30"); `null` lo quita. */
-  setDescuentoRenglon: (key: string, descuento: DescuentoTicket | null) => void;
+  setDescuentoRenglon: (key: string, descuento: DescuentoRenglon | null) => void;
   /** Insumos ajustados de un servicio (117); `null` vuelve a la receta. */
   updateInsumos: (key: string, insumos: CartItem["insumos"]) => void;
   setIncludeIva: (value: boolean) => void;

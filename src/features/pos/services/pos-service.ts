@@ -249,6 +249,8 @@ export async function corregirVenta(
 export async function cobrarPedidoPos(
   params: Omit<CompleteSaleParams, "tarjetaLealtadId" | "canjearPremio" | "fechaVenta" | "dinamicas" | "canjearPuntos" | "prestada" | "usarCupon"> & {
     pedidoId: string;
+    /** Tarjeta del pedido (plan Armada): solo para sincronizar su pase de Google Wallet tras el cobro. */
+    tarjetaLealtadId?: string | null;
     /** Plazo del pago diferido (opcional): el id de `pagos_diferidos` del negocio. */
     plazoId?: string | null;
   }
@@ -286,6 +288,7 @@ export async function cobrarPedidoPos(
   }
   if (error) throw error;
   if (!venta) throw new Error("Error al procesar la venta");
+  if (params.tarjetaLealtadId) sincronizarTarjetaWallet(params.tenantId, params.tarjetaLealtadId);
   return venta;
 }
 

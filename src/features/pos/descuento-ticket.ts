@@ -17,6 +17,17 @@ export interface DescuentoTicket {
   valor: number;
 }
 
+/**
+ * Descuento propio de UN renglón. Además del % y del monto, puede ser un PRECIO UNITARIO fijado solo
+ * para esta venta (`tipo: "precio"`, `valor` = el precio nuevo): se guarda como intención y se
+ * convierte en pesos con (precio − nuevo) × cantidad, así que si cambia la cantidad el precio se
+ * mantiene. Solo baja: el servidor cobra el precio del catálogo menos este descuento.
+ */
+export interface DescuentoRenglon {
+  tipo: TipoDescuento | "precio";
+  valor: number;
+}
+
 /** Tope del cajero: el servidor lo vuelve a validar (migración 094). */
 export const TOPE_DESCUENTO_CAJERO_PCT = 10;
 
@@ -25,7 +36,7 @@ interface LineaConImporte {
   cantidad: number;
   descuento: number;
   /** Descuento propio del renglón como intención (ver `aplicarDescuentosDeRenglon`). */
-  descuentoItem?: DescuentoTicket | null;
+  descuentoItem?: DescuentoRenglon | null;
   /** Parte del `descuento` que vino del descuento de TODO el ticket (lo fija `repartirDescuento`). */
   descuentoTicket?: number;
 }
@@ -48,6 +59,16 @@ function importeCentavos(l: LineaConImporte): number {
 export function topeMontoRenglon(monto: number, importe: number): number {
   if (!(monto > 0) || !(importe > 0)) return 0;
   return Math.min(monto, importe);
+}
+
+/** Monto en pesos de la intención de un renglón (% , monto o precio unitario fijado). */
+export function montoDeRenglon(linea: LineaConImporte, descuento: DescuentoRenglon): number {
+  const importe = importeCentavos(linea) / 100;
+  if (descuento.tipo === "precio") {
+    const baja = (linea.precioUnitario - descuento.valor) * linea.cantidad;
+    return Math.min(Math.max(aCentavos(baja), 0), aCentavos(importe)) / 100;
+  }
+  return montoDescuento(importe, descuento as DescuentoTicket);
 }
 
 /** Descuento propio de un renglón en pesos, a centavos. Lo que el ticket muestra bajo el producto. */
@@ -76,8 +97,7 @@ export function montoDescuento(
 export function aplicarDescuentosDeRenglon<T extends LineaConImporte>(items: T[]): T[] {
   return items.map((item) => {
     if (!item.descuentoItem) return item;
-    const importe = importeCentavos(item) / 100;
-    const monto = montoDescuento(importe, item.descuentoItem);
+    const monto = montoDeRenglon(item, item.descuentoItem);
     return monto === (item.descuento ?? 0) ? item : { ...item, descuento: monto };
   });
 }
@@ -88,7 +108,7 @@ export function aplicarDescuentosDeRenglon<T extends LineaConImporte>(items: T[]
  */
 export function descuentoPropioDeRenglon(item: LineaConImporte): number {
   if (!item.descuentoItem) return 0;
-  return montoDescuento(importeCentavos(item) / 100, item.descuentoItem);
+  return montoDeRenglon(item, item.descuentoItem);
 }
 
 /**
@@ -161,6 +181,7 @@ export type ErrorDescuento =
   | { codigo: "cero" }
   | { codigo: "mas-de-100" }
   | { codigo: "mayor-que-subtotal" }
+  | { codigo: "solo-bajar" }
   | { codigo: "tope"; topePct: number };
 
 /**
@@ -198,7 +219,7 @@ export function errorDescuentoRenglon(args: {
   items: LineaConImporte[];
   /** Índice del renglón que se edita. */
   indice: number;
-  propuesto: DescuentoTicket;
+  propuesto: DescuentoRenglon;
   descuentoTicket: DescuentoTicket | null;
   topePct: number | null;
 }): ErrorDescuento | null {
@@ -206,7 +227,15 @@ export function errorDescuentoRenglon(args: {
   const linea = items[indice];
   if (!linea) return { codigo: "cero" };
   const importe = importeCentavos(linea) / 100;
-  const base = errorDescuento(propuesto, importe, null);
+  // Un precio fijado solo puede BAJAR el del catálogo; se valida como el monto que equivale.
+  if (propuesto.tipo === "precio" && !(propuesto.valor < linea.precioUnitario)) return { codigo: "solo-bajar" };
+  const base = errorDescuento(
+    propuesto.tipo === "precio"
+      ? { tipo: "monto", valor: montoDeRenglon(linea, propuesto) }
+      : (propuesto as DescuentoTicket),
+    importe,
+    null
+  );
   if (base) return base;
   if (topePct === null) return null;
 
@@ -221,6 +250,14 @@ export function errorDescuentoRenglon(args: {
     return { codigo: "tope", topePct };
   }
   return null;
+}
+
+/** Subtotal (antes de IVA) tras los descuentos propios de los renglones: la base del descuento del ticket. */
+export function netoTrasRenglones(items: LineaConImporte[]): number {
+  const conRenglones = aplicarDescuentosDeRenglon(items);
+  const bruto = items.reduce((s, l) => s + importeCentavos(l), 0) / 100;
+  const propios = conRenglones.reduce((s, l) => s + aCentavos(Math.min(l.descuento || 0, importeCentavos(l) / 100)), 0) / 100;
+  return Math.max(bruto - propios, 0);
 }
 
 /**
@@ -264,6 +301,8 @@ export function validarDescuento(
       return "El porcentaje no puede pasar de 100";
     case "mayor-que-subtotal":
       return "El descuento no puede ser mayor que el subtotal";
+    case "solo-bajar":
+      return "Solo puedes bajar el precio";
     case "tope":
       return `Puedes descontar como máximo ${error.topePct} % del ticket`;
   }

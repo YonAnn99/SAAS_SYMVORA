@@ -20,8 +20,9 @@ import {
   errorDescuentoRenglon,
   montoDescuento,
   topeMontoRenglon,
-  type DescuentoTicket,
+  type DescuentoRenglon,
 } from "../descuento-ticket";
+import { SelectorTipoDescuento } from "./selector-tipo-descuento";
 import type { CartItem } from "../types/pos.types";
 
 /**
@@ -53,66 +54,81 @@ export function DescuentoRenglonDialog({
   const t = useTranslations("pos.lineDiscount");
   const { can } = usePermissions();
   const tope = can("sales.discount_unlimited") ? null : TOPE_DESCUENTO_CAJERO_PCT;
-  const montoRef = useRef<HTMLInputElement>(null);
+  const campoRef = useRef<HTMLInputElement>(null);
 
   const importe = item ? redondear(item.precioUnitario * item.cantidad) : 0;
   const actual = item?.descuentoItem ?? null;
 
-  const [monto, setMonto] = useState("");
-  const [pct, setPct] = useState("");
-  const [ultimo, setUltimo] = useState<"monto" | "pct" | null>(null);
+  // Un solo valor y el tipo elegido (% o $), como en el descuento de toda la cuenta.
+  const [tipo, setTipo] = useState<DescuentoRenglon["tipo"]>("porcentaje");
+  const [valor, setValor] = useState("");
 
   // Cada apertura parte del descuento que ya tiene el renglon (o vacia) y deja
-  // el foco en el campo de monto. Diferido: setState sincrono en el efecto lo
-  // marca el linter de React.
+  // el foco en el campo. Diferido: setState sincrono en el efecto lo marca el
+  // linter de React.
   useEffect(() => {
     if (!open) return;
     const id = window.setTimeout(() => {
-      if (actual?.tipo === "porcentaje") {
-        setPct(texto(actual.valor));
-        setMonto(texto(montoDescuento(importe, actual)));
-        setUltimo("pct");
-      } else if (actual) {
-        setMonto(texto(actual.valor));
-        setPct(texto(importe > 0 ? (actual.valor / importe) * 100 : 0));
-        setUltimo("monto");
-      } else {
-        setMonto("");
-        setPct("");
-        setUltimo(null);
-      }
-      montoRef.current?.focus();
+      setTipo(actual?.tipo ?? "porcentaje");
+      setValor(actual ? texto(actual.valor) : "");
+      campoRef.current?.focus();
     }, 0);
     return () => window.clearTimeout(id);
-    // `actual` e `importe` salen del renglon abierto: solo importa al abrir.
+    // `actual` sale del renglon abierto: solo importa al abrir.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, item?.productId, item?.varianteId]);
 
-  const cambiarMonto = (v: string) => {
-    // El monto no pasa del importe del renglón: así el % nunca supera 100.
-    const n = parseFloat(v);
-    const topado = Number.isNaN(n) ? n : topeMontoRenglon(n, importe);
-    setMonto(Number.isNaN(n) || topado === n ? v : texto(topado));
-    setUltimo("monto");
-    setPct(topado > 0 && importe > 0 ? texto((topado / importe) * 100) : "");
+  const numero = parseFloat(valor);
+  const valido = numero > 0;
+  const precioActual = item?.precioUnitario ?? 0;
+  const cantidad = item?.cantidad ?? 0;
+  // Lo que se descuenta en pesos, para la equivalencia y para convertir entre tipos.
+  const pesosDe = (t: DescuentoRenglon["tipo"], v: number) =>
+    t === "precio"
+      ? topeMontoRenglon((precioActual - v) * cantidad, importe)
+      : t === "monto"
+        ? topeMontoRenglon(v, importe)
+        : montoDescuento(importe, { tipo: "porcentaje", valor: v });
+  const pesos = valido ? pesosDe(tipo, numero) : 0;
+  const pctEquivalente = importe > 0 ? (pesos / importe) * 100 : 0;
+  // Equivalencia: «Equivale a $20.00» (%), «= 10 %» (monto) o «Descuento de $12.00 (13 %)» (precio).
+  const equivalencia = !valido
+    ? null
+    : tipo === "porcentaje"
+      ? t("equals", { valor: formatear(pesos) })
+      : tipo === "monto"
+        ? t("equals", { valor: `${texto(pctEquivalente)} %` })
+        : t("equalsPrice", { monto: formatear(pesos), pct: texto(pctEquivalente) });
+
+  const cambiarTipo = (nuevo: DescuentoRenglon["tipo"]) => {
+    if (nuevo === tipo) return;
+    // Se convierte lo escrito (10 % ↔ $40 ↔ precio $360 sobre $400) para no perderlo.
+    if (valido && importe > 0 && cantidad > 0) {
+      setValor(
+        nuevo === "monto"
+          ? texto(pesos)
+          : nuevo === "porcentaje"
+            ? texto(pctEquivalente)
+            : texto(Math.max(precioActual - pesos / cantidad, 0))
+      );
+    }
+    setTipo(nuevo);
   };
 
-  const cambiarPct = (v: string) => {
-    setPct(v);
-    setUltimo("pct");
+  const cambiarValor = (v: string) => {
     const n = parseFloat(v);
-    setMonto(n > 0 ? texto((importe * Math.min(n, 100)) / 100) : "");
+    // El monto no pasa del importe del renglón y el % no pasa de 100.
+    if (!Number.isNaN(n) && tipo === "monto" && n > importe) setValor(texto(importe));
+    else if (!Number.isNaN(n) && tipo === "precio" && n < 0) setValor("");
+    else if (!Number.isNaN(n) && tipo === "porcentaje" && n > 100) setValor("100");
+    else setValor(v);
   };
 
-  const valor = ultimo === "pct" ? parseFloat(pct) : ultimo === "monto" ? parseFloat(monto) : 0;
-  const aplicable = ultimo !== null && valor > 0;
+  const aplicable = valido;
 
   const aplicar = () => {
-    if (!item || ultimo === null) return;
-    const propuesto: DescuentoTicket = {
-      tipo: ultimo === "pct" ? "porcentaje" : "monto",
-      valor: valor || 0,
-    };
+    if (!item || !aplicable) return;
+    const propuesto: DescuentoRenglon = { tipo, valor: numero };
     const { items, descuentoTicket } = useCartStore.getState();
     const clave = cartLineKey(item.productId, item.varianteId);
     const indice = items.findIndex((i) => cartLineKey(i.productId, i.varianteId) === clave);
@@ -144,43 +160,33 @@ export function DescuentoRenglonDialog({
             if (aplicable) aplicar();
           }}
         >
-          <div className="grid grid-cols-2 gap-3">
-            <label className="space-y-1.5 text-xs text-muted-foreground">
-              {t("amount")}
-              <div className="relative">
-                <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm">{simbolo}</span>
-                <Input
-                  ref={montoRef}
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  step="0.01"
-                  max={importe}
-                  placeholder="0.00"
-                  value={monto}
-                  onChange={(e) => cambiarMonto(e.target.value)}
-                  className="h-11 pl-7 font-mono text-base text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                />
-              </div>
-            </label>
-            <label className="space-y-1.5 text-xs text-muted-foreground">
-              {t("percent")}
-              <div className="relative">
-                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm">%</span>
-                <Input
-                  type="number"
-                  inputMode="decimal"
-                  min="0"
-                  max="100"
-                  step="any"
-                  placeholder="0"
-                  value={pct}
-                  onChange={(e) => cambiarPct(e.target.value)}
-                  className="h-11 pr-7 font-mono text-base text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
-                />
-              </div>
-            </label>
+          <SelectorTipoDescuento
+            tipo={tipo}
+            onChange={cambiarTipo}
+            opciones={[
+              { tipo: "porcentaje", etiqueta: t("percent") },
+              { tipo: "monto", etiqueta: t("fixed", { simbolo }) },
+              { tipo: "precio", etiqueta: t("unitPrice", { simbolo }) },
+            ]}
+          />
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+              {tipo === "porcentaje" ? "%" : simbolo}
+            </span>
+            <Input
+              ref={campoRef}
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step={tipo === "porcentaje" ? "any" : "0.01"}
+              max={tipo === "porcentaje" ? 100 : tipo === "precio" ? precioActual : importe}
+              placeholder={tipo === "porcentaje" ? "10" : tipo === "precio" ? String(precioActual) : "0.00"}
+              value={valor}
+              onChange={(e) => cambiarValor(e.target.value)}
+              className="h-11 pl-8 font-mono text-base text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+            />
           </div>
+          {equivalencia && <p className="text-xs text-muted-foreground">{equivalencia}</p>}
           {tope !== null && <p className="text-[11px] text-muted-foreground">{t("max", { tope })}</p>}
           <DialogFooter className="gap-2 sm:justify-between">
             {actual ? (

@@ -9,8 +9,9 @@ import {
   puedeCancelar,
   puedeEditar,
   puedePagar,
+  productosSinStock,
 } from "@/features/pedidos/transiciones";
-import { enlaceWhatsAppCliente, mensajeAlCliente } from "@/features/pedidos/mensaje-estado";
+import { enlaceWhatsAppCliente, mensajeAlCliente, mensajeSinStock } from "@/features/pedidos/mensaje-estado";
 import type { EstadoPropio } from "@/features/pedidos/types";
 
 const estado = (over: Partial<EstadoPropio>): EstadoPropio => ({
@@ -112,5 +113,34 @@ describe("avisar por WhatsApp", () => {
     expect(enlaceWhatsAppCliente("+525512345678", "hola")).toBe("https://wa.me/525512345678?text=hola");
     expect(enlaceWhatsAppCliente("123", "hola")).toBeNull();
     expect(enlaceWhatsAppCliente(null, "hola")).toBeNull();
+  });
+});
+
+describe("productos sin stock al confirmar", () => {
+  const base = "Stock insuficiente: Whey vainilla, 2 kg (quedan 0.000) | Creatina · Rojo (quedan 2)";
+  it("lee los nombres y lo que queda", () => {
+    expect(productosSinStock(base)).toEqual([
+      { nombre: "Whey vainilla, 2 kg", quedan: 0 },
+      { nombre: "Creatina · Rojo", quedan: 2 },
+    ]);
+    expect(codigoDeErrorPedido(base)).toBe("noStock");
+  });
+  it("el texto viejo (sin lista) no trae nombres y sigue siendo noStock", () => {
+    const viejo = 'Stock insuficiente para "Leche". Disponible: 0.000';
+    expect(productosSinStock(viejo)).toEqual([]);
+    expect(codigoDeErrorPedido(viejo)).toBe("noStock");
+  });
+  it("no duplica el punto final del nombre", () => {
+    const m = mensajeSinStock({ negocio: "T", folio: 1, nombre: "Ana", faltantes: [{ nombre: "BPI SPORTS.", quedan: 0 }], urlSeguimiento: null });
+    expect(m).toContain("ya no tenemos: BPI SPORTS.\n");
+  });
+  it("arma el aviso al cliente con 1 y con 2 productos", () => {
+    const uno = mensajeSinStock({ negocio: "Tienda", folio: 31, nombre: "Ana López", faltantes: [{ nombre: "Whey", quedan: 0 }], urlSeguimiento: "https://x/p/1" });
+    expect(uno).toContain("Hola, Ana.");
+    expect(uno).toContain("ya no tenemos: Whey.");
+    expect(uno).toContain("Sigue tu pedido aquí: https://x/p/1");
+    const dos = mensajeSinStock({ negocio: "Tienda", folio: 31, nombre: "", faltantes: [{ nombre: "Whey", quedan: 0 }, { nombre: "Creatina", quedan: 2 }], urlSeguimiento: null });
+    expect(dos).toContain("• Whey\n• Creatina (solo quedan 2)");
+    expect(dos).not.toContain("Sigue tu pedido");
   });
 });

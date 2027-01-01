@@ -169,6 +169,15 @@ export function AdministrarEstados({
   return (
     <div className="space-y-3">
       <p className="text-sm text-muted-foreground">{t("desc")}</p>
+      <div className="space-y-2 rounded-md border border-border p-3 text-sm">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("infoTitle")}</p>
+        {(["pending", "confirmed", "paid"] as const).map((k) => (
+          <div key={k}>
+            <p className="font-medium">{t(`info.${k}.name`)}</p>
+            <p className="text-xs text-muted-foreground">{t(`info.${k}.desc`)}</p>
+          </div>
+        ))}
+      </div>
       <ul className="divide-y divide-border rounded-md border border-border text-sm">
         {orden.map((e, i) => (
           <li key={e.id} className="flex items-center gap-2 px-3 py-2">

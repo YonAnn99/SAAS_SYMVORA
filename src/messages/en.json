@@ -1395,13 +1395,18 @@
       "label": "Discount",
       "labelPct": "Discount ({valor} %)",
       "title": "Discount on: {importe}",
-      "amount": "Discount amount",
-      "percent": "Percentage discount",
+      "percent": "Percent %",
+      "fixed": "Fixed amount {simbolo}",
+      "equals": "Equals {valor}",
+      "unitPrice": "Unit price {simbolo}",
+      "equalsPrice": "Discount of {monto} ({pct} %)",
+      "labelPrice": "Price {precio}",
       "apply": "Apply discount",
       "cancel": "Cancel",
       "remove": "Remove discount",
       "max": "Maximum {tope} % of the ticket.",
       "errors": {
+        "solo-bajar": "You can only lower the price",
         "cero": "Enter a discount greater than zero",
         "mas-de-100": "The percentage can't exceed 100",
         "mayor-que-subtotal": "The discount can't exceed the product amount",
@@ -1416,9 +1421,11 @@
       "title": "Discount on the purchase",
       "percent": "Percentage %",
       "fixed": "Fixed amount {simbolo}",
+      "totalToPay": "Total to pay {simbolo}",
       "max": "Up to {tope}% of the ticket.",
       "apply": "Apply discount",
       "errors": {
+        "solo-bajar": "You can only lower the total",
         "cero": "Enter a discount greater than zero",
         "mas-de-100": "The percentage can't exceed 100",
         "mayor-que-subtotal": "The discount can't be greater than the subtotal",
@@ -1473,6 +1480,9 @@
       "thePrinter": "the printer",
       "whatsapp": "WhatsApp",
       "whatsappDone": "Receipt downloaded. Attach it in the WhatsApp chat.",
+      "whatsappShared": "Receipt ready to share.",
+      "whatsappOpenChat": "Open WhatsApp",
+      "whatsappSavedFile": "Image saved. Open it and send it on WhatsApp.",
       "whatsappError": "Couldn't create the receipt image",
       "whatsappAskPhone": "Which number should get the receipt?",
       "whatsappPhoneInvalid": "Enter a valid mobile number",
@@ -2928,7 +2938,7 @@
       "porCobrar": "To collect"
     },
     "status": {
-      "nuevo": "New",
+      "nuevo": "Pending",
       "confirmado": "Confirmed",
       "pago": "Paid",
       "en_produccion": "In preparation",
@@ -3015,7 +3025,7 @@
       "noStates": "There are no statuses available for this order type.",
       "current": "current",
       "manageStates": "Manage my statuses",
-      "accept": "Accept order",
+      "accept": "Confirm order",
       "markPaid": "Mark as paid",
       "changeStatus": "Change status",
       "edit": "Edit products",
@@ -3029,8 +3039,8 @@
       "remove": "Remove from order",
       "saveEdit": "Save changes",
       "toast": {
-        "paid": "Payment recorded: the sale already deducted stock",
-        "accepted": "Order accepted",
+        "paid": "Payment recorded",
+        "accepted": "Order confirmed: stock has been reduced",
         "edited": "Products updated",
         "notes": "Messages saved",
         "state": "Status updated",
@@ -3070,7 +3080,22 @@
         "up": "Move up",
         "down": "Move down",
         "delete": "Delete",
-        "add": "New status"
+        "add": "New status",
+        "infoTitle": "How statuses work",
+        "info": {
+          "pending": {
+            "name": "Pending",
+            "desc": "Appears when the customer places the order. This status does not affect stock."
+          },
+          "confirmed": {
+            "name": "Confirmed",
+            "desc": "Appears when the seller confirms the order. From this status, its stock goes down."
+          },
+          "paid": {
+            "name": "Payment",
+            "desc": "Appears after the payment is recorded. You can keep changing the order status after collecting it."
+          }
+        }
       },
       "stateTitle": "Order status",
       "notifyAsk": "Tell the customer about this change?",
@@ -3087,7 +3112,14 @@
       "paidWith": "Paid with {metodo}",
       "methodCredit": "Credit",
       "discountTicket": "Ticket discount",
-      "discountTicketPct": "Ticket discount ({valor} %)"
+      "discountTicketPct": "Ticket discount ({valor} %)",
+      "acceptHint": "When you confirm, the stock of its products goes down. Payment is recorded separately.",
+      "shortage": {
+        "title": "Out of stock:",
+        "line": "{nombre} ({quedan} left)",
+        "notify": "Notify the customer",
+        "removeAndEdit": "Remove sold-out items and edit"
+      }
     }
   },
   "planes": {

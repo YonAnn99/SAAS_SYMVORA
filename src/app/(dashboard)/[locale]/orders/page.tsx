@@ -151,7 +151,7 @@ function PedidosContenido() {
                     className="inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium text-white"
                     style={{ backgroundColor: p.estado_color ?? "#64748B" }}
                   >
-                    {p.estado_nombre ?? t(`status.${p.estado}`)}
+                    {p.estado === "nuevo" ? t("status.nuevo") : p.estado_nombre ?? t(`status.${p.estado}`)}
                   </span>
                   <span className="text-[11px] text-muted-foreground">
                     {p.pagado ? t("v2.paid") : t("v2.unpaid")}

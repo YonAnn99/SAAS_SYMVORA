@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  productosNoDisponibles,
   ESTADOS_PEDIDO,
   ETIQUETA_ESTADO_PUBLICO,
   direccionValida,
@@ -123,5 +124,20 @@ describe("mensaje con folio", () => {
   });
   it("sin precios no inventa un total", () => {
     expect(mensajeConFolio("Tienda", 1, [linea({ precio: null })], "https://x.test/s")).not.toContain("Total estimado");
+  });
+});
+
+describe("productos no disponibles con nombre", () => {
+  it("nombra los productos que la base reporta", () => {
+    const base = "Hay productos de tu pedido que ya no estan disponibles: Whey, vainilla | Creatina";
+    expect(productosNoDisponibles(base)).toEqual(["Whey, vainilla", "Creatina"]);
+    expect(mensajeDeErrorPedido(base)).toEqual({
+      mensaje: "Ya no hay disponibles: Whey, vainilla; Creatina. Quítalos de tu pedido para continuar.",
+      status: 409,
+    });
+  });
+  it("sin nombres (pestaña vieja o «-») sigue el mensaje genérico", () => {
+    expect(productosNoDisponibles("Hay productos de tu pedido que ya no estan disponibles")).toEqual([]);
+    expect(mensajeDeErrorPedido("Hay productos de tu pedido que ya no estan disponibles: -")?.mensaje).toMatch(/Revisa tu pedido/);
   });
 });

@@ -129,8 +129,19 @@ const MENSAJES: [RegExp, string, number][] = [
   [/plazo_no_disponible/i, "Ese plazo ya no está disponible. Elige otro.", 400],
 ];
 
+/** Nombres que la base pone tras «:» cuando un producto ya no está disponible (migración 202612311700); [] si no vienen. */
+export function productosNoDisponibles(mensajeBase: string | null | undefined): string[] {
+  const m = /productos de tu pedido que ya no estan disponibles:\s*(.+)$/i.exec(mensajeBase ?? "");
+  if (!m) return [];
+  return m[1].split(" | ").map((x) => x.trim()).filter((x) => x && x !== "-");
+}
+
 export function mensajeDeErrorPedido(mensajeBase: string | null | undefined): { mensaje: string; status: number } | null {
   const texto = mensajeBase ?? "";
+  const agotados = productosNoDisponibles(texto);
+  if (agotados.length > 0) {
+    return { mensaje: `Ya no hay disponibles: ${agotados.join("; ")}. Quítalos de tu pedido para continuar.`, status: 409 };
+  }
   const conocido = MENSAJES.find(([patron]) => patron.test(texto));
   return conocido ? { mensaje: conocido[1], status: conocido[2] } : null;
 }

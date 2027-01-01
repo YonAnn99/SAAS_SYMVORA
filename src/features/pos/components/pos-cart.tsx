@@ -191,7 +191,9 @@ export function PosCart({
                       {item.descuentoItem
                         ? item.descuentoItem.tipo === "porcentaje"
                           ? t("pos.lineDiscount.labelPct", { valor: Number(item.descuentoItem.valor.toFixed(2)) })
-                          : t("pos.lineDiscount.label")
+                          : item.descuentoItem.tipo === "precio"
+                            ? t("pos.lineDiscount.labelPrice", { precio: formatear(item.descuentoItem.valor) })
+                            : t("pos.lineDiscount.label")
                         : t("pos.lineDiscount.add")}
                     </button>
                     {item.descuentoItem && (

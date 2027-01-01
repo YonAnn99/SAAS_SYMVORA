@@ -47,3 +47,30 @@ export function enlaceWhatsAppCliente(telefono: string | null | undefined, mensa
   if (digitos.length < 10 || digitos.length > 15) return null;
   return `https://wa.me/${digitos}?text=${encodeURIComponent(mensaje)}`;
 }
+
+/** «Avisar al cliente» cuando al confirmar ya no alcanza el stock de algún producto: lo manda el negocio a mano. */
+export function mensajeSinStock(datos: {
+  negocio: string;
+  folio: number;
+  nombre: string;
+  faltantes: { nombre: string; quedan: number }[];
+  urlSeguimiento: string | null;
+}): string {
+  const primer = datos.nombre.trim().split(/\s+/)[0] || "";
+  const saludo = primer ? `Hola, ${primer}.` : "Hola.";
+  // Sin punto final en el nombre: el mensaje ya cierra con el suyo («...SPORTS.» + «.» salía doble).
+  const lista = datos.faltantes.map((f) => {
+    const nombre = f.nombre.replace(/[.\s]+$/, "");
+    return f.quedan > 0 ? `${nombre} (solo quedan ${f.quedan})` : nombre;
+  });
+  const cuerpo =
+    lista.length === 1
+      ? `De tu pedido #${datos.folio} en ${datos.negocio} ya no tenemos: ${lista[0]}.`
+      : `De tu pedido #${datos.folio} en ${datos.negocio} ya no tenemos:\n${lista.map((l) => `• ${l}`).join("\n")}`;
+  return [
+    saludo,
+    cuerpo,
+    "¿Lo quitamos y te llevamos lo demás, o prefieres esperar?",
+    ...(datos.urlSeguimiento ? ["", `Sigue tu pedido aquí: ${datos.urlSeguimiento}`] : []),
+  ].join("\n");
+}

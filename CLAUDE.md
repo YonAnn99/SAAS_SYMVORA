@@ -241,7 +241,7 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
     si falta stock, `requiere_revision`). Antes la terminal no conocía variantes y cobraba SIEMPRE el 16 % de IVA.
     El webhook traduce el status con `estadoTerminal` (solo estados finales). Cancelar: si Mercado Pago no deja (ya está
     en la terminal), la ruta responde 409 `en_terminal` y el POS sigue esperando; nunca se marca pagada por error.
-  - **Ticket por WhatsApp** (2026-12-29, `features/pos/ticket-whatsapp.ts`, botón en `ticket-receipt.tsx`: al cobrar y en la reimpresión del historial): descarga el ticket como PNG (`html-to-image`, con `import()`) y abre `wa.me/<celular del cliente>`; el cajero adjunta la imagen a mano (WhatsApp no deja adjuntar desde un enlace). Sin celular de cliente pide el número con lada y no lo guarda.
+  - **Ticket por WhatsApp** (2026-12-29, `features/pos/ticket-whatsapp.ts`, botón en `ticket-receipt.tsx`: al cobrar y en la reimpresión del historial): descarga el ticket como PNG (`html-to-image`, con `import()`) y abre `wa.me/<celular del cliente>`; el cajero adjunta la imagen a mano (WhatsApp no deja adjuntar desde un enlace). Sin celular de cliente pide el número con lada y no lo guarda. En celular/tablet (`pointer: coarse` + `navigator.canShare`) abre el menú de compartir del sistema con el PNG ya adjunto (se pre-genera al abrir el ticket: iOS exige un toque reciente; doble pasada contra la imagen en blanco de Safari) y si falla, en móvil descarga la imagen y ofrece «Abrir WhatsApp» con un segundo toque (`modoCompartir`: en iOS NUNCA se abre `wa.me` antes de tener la imagen, porque saltar a WhatsApp suspende la pestaña y la descarga no termina); solo en escritorio el chat se abre primero. **Pendiente de verificar en un iPhone real**.
   - **Ticket personalizable** (pestaña «Ticket» en Configuración, 2026-11-27): `configuracion_json.ticket_config`, lógica pura en
     `features/pos/ticket-config.ts` (defaults = el ticket de siempre; topes de largo; `ticketConfigEfectiva` fuerza «Generado con
     SYMVORA» en Básico). Un solo cuerpo de ticket (`features/pos/components/ticket-cuerpo.tsx`) para pantalla, impresión y vista
@@ -518,8 +518,17 @@ se cobra, un corte de caja mal cuadrado o datos de un cliente perdidos. Todo cam
   ESTADO BASE del motor (`confirmado`|`en_curso`|`entregado`|`cancelado`; `nuevo` es virtual). El motor (stock, caja, cancelar) solo mira la base; lo que se
   ve es `estado_nombre`/`estado_color` (copia en el pedido, sobrevive a renombrar). Los del sistema (Confirmado, Entregado, Cancelado) se renombran y
   recolorean, no cambian de función ni se borran. Los que ya usó un pedido solo se desactivan.
-  - **Aceptar** (`aceptar_pedido`) NO cobra: ensaya la venta y la deshace para validar existencias. **Marcar pagado** (`registrar_pago_pedido`) es lo que
-    crea la VENTA (stock + caja, una vez; un reintento devuelve `ya_pagado`). Un pedido pagado ya no se edita.
+  - **Confirmar BAJA el stock** (migración `202612311600`, 2026-12-31): `aceptar_pedido` ensaya y además RESERVA (`_reservar_stock_pedido`: baja
+    `stock_sucursal` y lotes FEFO, guarda lotes en `pedido_reservas`/`pedido_reserva_lotes`; los servicios y sus insumos no se reservan). **Marcar pagado**
+    (`registrar_pago_pedido`, `_v2`, `cobrar_pedido_pos`) libera la reserva a los MISMOS lotes (`_liberar_reserva_pedido`) justo antes de que
+    `_crear_venta_desde_items` cree la VENTA y descuente (neto: una sola vez; un reintento devuelve `ya_pagado`). Cancelar sin venta y editar productos también
+    liberan (editar vuelve a reservar). Los pedidos confirmados antes de la migración no tienen reserva (liberar = no-op). Pedidos del POS
+    (`crear_pedido_interno`) siguen sin reservar hasta pagar. Un pedido ya pagado ya no se edita, pero SÍ se le puede seguir cambiando el estado.
+    El `nuevo` se muestra como «Pendiente»; el seguimiento público ya NO muestra el historial («Avance»), solo el estado actual.
+  - **Marcar pagado = cobrar en el POS, también con tarjeta de lealtad** (migración `202612311900`): `cobrar_pedido_pos` (misma firma) ya
+    no rechaza pedidos con `tarjeta_lealtad_id`; los cobra con `complete_sale_dinamicas` usando el contexto GUARDADO en el pedido
+    (tarjeta, canje, puntos, prestada, cupón), con los pagos, caja y lista que elige el cajero. En el POS los controles de la tarjeta
+    van bloqueados mientras se cobra un pedido. La ventana vieja de Pedidos (`registrar_pago_pedido`) queda solo de respaldo.
   - **Editar productos** (`editar_pedido`) solo sin pagar ni cerrar; el precio sale de `_catalogo_productos` (el mismo del cliente). El panel edita
     productos SIN variante; los que la tienen se conservan.
   - **Mensajes**: `mensaje_cliente` sale en el seguimiento; `nota_interna` solo la ve el equipo. **Pedido del POS**: `crear_pedido_interno`
